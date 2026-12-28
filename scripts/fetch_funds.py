@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import time
 from datetime import datetime, timedelta, timezone
 import requests
 from bs4 import BeautifulSoup
@@ -106,12 +107,17 @@ FUNDS_CONFIG = [
 
 def load_existing_funds():
     """既存の funds.json があれば読み込んで辞書で返す"""
-    if not os.path.exists(OUTPUT_FILE):
+    if not os.path.exists(OUTPUT_FILE) or os.path.getsize(OUTPUT_FILE) == 0:
         return {}
     try:
         with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return {item["id"]: item for item in data}
+            raw = f.read().strip()
+            if not raw:
+                return {}
+            data = json.loads(raw)
+            if not isinstance(data, list):
+                return {}
+            return {item["id"]: item for item in data if isinstance(item, dict) and "id" in item}
     except Exception as e:
         print(f"Warning: Failed to load existing {OUTPUT_FILE}: {e}")
         return {}
@@ -131,10 +137,27 @@ def fetch_yahoo_fund_nav(code):
         ),
         "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
     }
+    html = None
+    for attempt in range(3):
+        try:
+            res = requests.get(url, headers=headers, timeout=15)
+            if res.status_code >= 500:
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+            res.raise_for_status()
+            html = res.text
+            break
+        except Exception as e:
+            if attempt == 2:
+                print(f"Error fetching {code}: {e}")
+                return None, None
+            time.sleep(1.5 * (attempt + 1))
+
+    if not html:
+        return None, None
+
     try:
-        res = requests.get(url, headers=headers, timeout=15)
-        res.raise_for_status()
-        html = res.text
         soup = BeautifulSoup(html, "html.parser")
 
         # パターン0: Yahoo!ファイナンスのJSON/スクリプト内から基準価額・前日比を抽出
@@ -204,6 +227,104 @@ def fetch_yahoo_fund_nav(code):
     return None, None
 
 
+def fetch_toushin_fund_nav(code, headers):
+    """
+    投信協会の公開エンドポイントから基準価額と前日比の取得を試みる。
+    Yahoo!ファイナンスでSPA描画により取得できない場合の補助ルート。
+    """
+    endpoints = [
+        f"https://toushin-lib.fwg.ne.jp/Fchart/toushin/fundDetail/{code}.json",
+        f"https://toushin-lib.fwg.ne.jp/Fchart/toushin/data/{code}.json",
+        f"https://toushin-lib.fwg.ne.jp/Fchart/toushin/csv/{code}.csv",
+    ]
+    for url in endpoints:
+        try:
+            res = requests.get(url, headers=headers, timeout=10)
+            if res.status_code != 200:
+                print(f"  [DEBUG] toushin {code}: HTTP {res.status_code} ({url})")
+                continue
+
+            # CSV形式が返ってきた場合の簡易パース
+            if url.endswith(".csv"):
+                lines = [ln.strip() for ln in res.text.splitlines() if ln.strip()]
+                if len(lines) >= 2:
+                    cols = [c.strip('" ') for c in lines[-1].split(",")]
+                    nums = []
+                    for c in cols:
+                        m = re.search(r"^([+\-−]?[\d,]+(?:\.\d+)?)$", c)
+                        if m:
+                            val = int(float(m.group(1).replace(",", "").replace("−", "-")))
+                            if 1000 <= val <= 200000:
+                                nums.append(val)
+                    if nums:
+                        nav = nums[0]
+                        change = nums[1] - nums[0] if len(nums) >= 2 else 0
+                        return nav, change
+                print(f"  [DEBUG] toushin {code}: CSV parse empty ({url})")
+                continue
+
+            data = res.json()
+            # レスポンス構造の揺れに対応して数値候補を探索
+            candidates = []
+
+            def walk(obj):
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        key_l = str(k).lower()
+                        if any(t in key_l for t in ("kijun", "nav", "price", "zenjitsu", "diff", "change")):
+                            candidates.append((key_l, v))
+                        walk(v)
+                elif isinstance(obj, list):
+                    for v in obj:
+                        walk(v)
+
+            walk(data)
+            nav = None
+            change = 0
+            for k, v in candidates:
+                if nav is None and ("kijun" in k or "nav" in k or "price" in k):
+                    m = re.search(r"([\d,]+(?:\.\d+)?)", str(v))
+                    if m:
+                        val = int(float(m.group(1).replace(",", "")))
+                        if 1000 <= val <= 200000:
+                            nav = val
+                if change == 0 and ("zenjitsu" in k or "diff" in k or "change" in k):
+                    m = re.search(r"([+\-−]?[\d,]+(?:\.\d+)?)", str(v))
+                    if m:
+                        raw = m.group(1).replace(",", "").replace("−", "-")
+                        change = int(float(raw))
+            if nav is not None:
+                return nav, change
+            print(f"  [DEBUG] toushin {code}: JSON keys not matched ({url})")
+        except Exception as e:
+            print(f"  [DEBUG] toushin {code} error: {e}")
+            continue
+    return None, None
+
+
+def fetch_fund_nav_with_fallback(code):
+    """投信協会ルートを優先し、失敗時はYahoo!ファイナンスを試す"""
+    print(f"  [DEBUG] Checking sources for {code}...")
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/128.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/json,text/plain,*/*",
+        "Referer": "https://toushin-lib.fwg.ne.jp/",
+    }
+    nav, change = fetch_toushin_fund_nav(code, headers)
+    if nav is not None:
+        return nav, change, "toushin"
+
+    nav, change = fetch_yahoo_fund_nav(code)
+    if nav is not None:
+        return nav, change, "yahoo"
+
+    return None, None, "none"
+
+
 def main():
     existing = load_existing_funds()
     updated_funds = []
@@ -212,14 +333,14 @@ def main():
         fid = cfg["id"]
         prev = existing.get(fid, {})
 
-        nav, change = fetch_yahoo_fund_nav(cfg["code"])
+        nav, change, source = fetch_fund_nav_with_fallback(cfg["code"])
         if nav is None:
             # 取得に失敗した場合は前回値（初回はデフォルト値）を使用
             nav = prev.get("nav", cfg["default_nav"])
             change = prev.get("change", 0)
             print(f"[FALLBACK] {cfg['shortName']}: {nav} (change: {change})")
         else:
-            print(f"[OK] {cfg['shortName']}: {nav} (change: {change})")
+            print(f"[OK:{source}] {cfg['shortName']}: {nav} (change: {change})")
 
         # 履歴データを引き継いで本日の基準価額を追記・更新
         history = list(prev.get("history", []))
