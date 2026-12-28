@@ -137,39 +137,63 @@ def fetch_yahoo_fund_nav(code):
         html = res.text
         soup = BeautifulSoup(html, "html.parser")
 
-        # パターン1: Yahoo!ファイナンスのHTML内JSON(__PRELOADED_STATE__ 等)から抽出
-        price_json = re.search(r'"price"\s*:\s*"([\d,]+(?:\.\d+)?)"', html)
-        diff_json = re.search(r'"changePrice"\s*:\s*"([+\-−]?[\d,]+(?:\.\d+)?)"', html)
-        if price_json:
-            nav = int(float(price_json.group(1).replace(",", "")))
-            change = 0
-            if diff_json:
-                raw_diff = diff_json.group(1).replace(",", "").replace("−", "-")
-                change = int(float(raw_diff))
-            return nav, change
+        # パターン0: Yahoo!ファイナンスのJSON/スクリプト内から基準価額・前日比を抽出
+        # 例: "基準価額": "27,480" / "price": "27480" / "standardPrice": ...
+        key_patterns = [
+            r'"(?:standardPrice|basePrice|currentPrice|nav|price)"\s*:\s*"?([\d,]+(?:\.\d+)?)"?',
+            r'"price"\s*:\s*"([\d,]+(?:\.\d+)?)"',
+        ]
+        for pat in key_patterns:
+            m = re.search(pat, html)
+            if m:
+                nav = int(float(m.group(1).replace(",", "")))
+                if 1000 <= nav <= 200000:
+                    diff_m = re.search(
+                        r'"(?:changePrice|priceChange|diff|prevDiff)"\s*:\s*"?([+\-−]?[\d,]+(?:\.\d+)?)"?',
+                        html,
+                    )
+                    change = 0
+                    if diff_m:
+                        raw_diff = diff_m.group(1).replace(",", "").replace("−", "-")
+                        change = int(float(raw_diff))
+                    return nav, change
+
+        # パターン1: 画面表示要素（span/div/td等）から「基準価額」付近の数値を探す
+        for el in soup.find_all(["span", "div", "p", "td"]):
+            txt = el.get_text(" ", strip=True)
+            if not txt or len(txt) > 80:
+                continue
+            if "基準価額" in txt:
+                m = re.search(r"([\d,]{4,7})\s*円?", txt)
+                if m:
+                    nav = int(m.group(1).replace(",", ""))
+                    if 1000 <= nav <= 200000:
+                        return nav, 0
 
         # パターン2: meta description タグから抽出
         meta = soup.find("meta", attrs={"name": "description"})
         meta_text = meta.get("content", "") if meta else ""
 
-        # 本文テキストも結合して検索
+        # 本文テキストも結合して検索（月次等の括弧書きは除外）
         body_text = soup.get_text(" ", strip=True)
         for target_text in [meta_text, body_text]:
             if not target_text:
                 continue
-            nav_match = re.search(r"基準価額[\s:：円]*([\d,]{4,7})", target_text)
+            cleaned = re.sub(r"[（(][^）)]*[）)]", " ", target_text)
+            nav_match = re.search(r"基準価額[\s:：円]*([\d,]{4,7})", cleaned)
             if nav_match:
                 nav = int(nav_match.group(1).replace(",", ""))
-                change = 0
-                change_match = re.search(
-                    r"前日比[\s:：]*([+\-−]?[\d,]+)\s*円?", target_text
-                )
-                if change_match:
-                    raw_change = (
-                        change_match.group(1).replace(",", "").replace("−", "-")
+                if 1000 <= nav <= 200000:
+                    change = 0
+                    change_match = re.search(
+                        r"前日比[\s:：]*([+\-−]?[\d,]+)\s*円?", cleaned
                     )
-                    change = int(raw_change)
-                return nav, change
+                    if change_match:
+                        raw_change = (
+                            change_match.group(1).replace(",", "").replace("−", "-")
+                        )
+                        change = int(raw_change)
+                    return nav, change
 
         print(f"Warning: Could not parse NAV for {code} (URL: {url})")
         # デバッグ用に先頭200文字だけログ出力
