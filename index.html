@@ -3,20 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="投信ナビ">
     <meta name="theme-color" content="#0f172a">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%230f172a'/%3E%3Cstop offset='100%25' stop-color='%231e3a8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='url(%23g)'/%3E%3Cpath d='M32 126L68 92L98 112L146 58' fill='none' stroke='%2360a5fa' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='146' cy='58' r='10' fill='%23f43f5e'/%3E%3C/svg%3E">
     <title>投信ナビ - 投資信託 基準価額ダッシュボード</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
         tailwind.config = {
@@ -39,79 +38,53 @@
         }
     </script>
     <style>
-        /* タップ時のハイライト抑制 & iPhone向けセーフエリア最適化 */
-        * {
-            -webkit-tap-highlight-color: transparent;
-        }
+        * { -webkit-tap-highlight-color: transparent; }
         body {
             padding-left: env(safe-area-inset-left);
             padding-right: env(safe-area-inset-right);
             padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
         }
-        .safe-header {
-            padding-top: env(safe-area-inset-top);
-        }
-        .safe-bottom-bar {
-            padding-bottom: env(safe-area-inset-bottom);
-        }
-        /* iOS Safariで入力フォーカス時に自動ズームされるのを防止 */
-        input[type="text"],
-        input[type="number"],
-        select {
-            font-size: 16px;
-        }
-        @media (min-width: 768px) {
-            input[type="text"],
-            input[type="number"],
-            select {
-                font-size: 0.875rem;
-            }
-        }
-        /* 数値の桁揃え用ユーティリティ */
-        .tabular-nums {
-            font-variant-numeric: tabular-nums;
-        }
-        /* モーダルアニメーション */
+        .safe-header { padding-top: env(safe-area-inset-top); }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
         @keyframes modalFadeIn {
             from { opacity: 0; transform: scale(0.95); }
             to { opacity: 1; transform: scale(1); }
         }
-        .modal-animate {
-            animation: modalFadeIn 0.2s ease-out forwards;
-        }
+        .modal-animate { animation: modalFadeIn 0.2s ease-out forwards; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
 
-    <!-- 免責事項バナー -->
-    <div class="bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center">
-        <span>※表示されている基準価額および推移データはデモ用のサンプルデータです。実際の投資判断には各運用会社の公式情報をご確認ください。</span>
+    <!-- データソース表示バナー -->
+    <div id="dataSourceBanner" class="bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center">
+        <span>アプリを起動中... 最新の基準価額データを読み込んでいます。</span>
     </div>
 
     <!-- ヘッダー -->
     <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-sm safe-header">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-            <!-- ロゴ -->
-            <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-blue-800 flex items-center justify-center text-white shadow-sm">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path>
-                    </svg>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-blue-800 flex items-center justify-center text-white shadow-sm shrink-0">
+                    <i data-lucide="trending-up" class="w-5 h-5"></i>
                 </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none">投信ナビ</h1>
-                    <p class="text-[11px] text-slate-500 mt-0.5 font-medium">投資信託 基準価額ダッシュボード</p>
+                <div class="min-w-0">
+                    <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none truncate">投信ナビ</h1>
+                    <p id="lastUpdatedLabel" class="text-[11px] text-slate-500 mt-0.5 font-medium truncate">起動完了</p>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 sm:gap-3">
-                <button id="toggleColorSchemeBtn" class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg transition-colors" title="騰落カラーの配色切り替え（日本式: 赤+/青- ⇔ 欧米式: 緑+/赤-）">
+            <div class="flex items-center gap-2 shrink-0">
+                <button id="reloadDataBtn" class="flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg transition-colors" title="funds.jsonを強制再読み込み">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">再読み込み</span>
+                </button>
+                <button id="toggleColorSchemeBtn" class="hidden md:flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-lg transition-colors">
                     <i data-lucide="palette" class="w-3.5 h-3.5"></i>
                     <span id="colorSchemeLabel">配色: 日本式(赤+/青-)</span>
                 </button>
                 <button id="openAddModalBtn" class="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg shadow-sm transition-colors">
                     <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>ファンド追加</span>
+                    <span>追加</span>
                 </button>
             </div>
         </div>
@@ -120,317 +93,239 @@
     <!-- メインコンテンツ -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-        <!-- ポートフォリオ サマリーカード -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+        <!-- サマリーカード -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
                     <span>登録ファンド数</span>
                     <i data-lucide="layers" class="w-4 h-4 text-slate-400"></i>
                 </div>
-                <div class="flex items-baseline gap-2">
+                <div class="flex items-baseline gap-1.5">
                     <span id="summaryTotalFunds" class="text-2xl font-bold text-slate-900 tabular-nums">0</span>
                     <span class="text-xs text-slate-500">銘柄</span>
                 </div>
                 <div class="mt-2 text-xs text-slate-500">
-                    お気に入り: <span id="summaryFavCount" class="font-semibold text-amber-500 tabular-nums">0</span> 銘柄
+                    お気に入り: <span id="summaryFavCount" class="font-semibold text-amber-500 tabular-nums">0</span>
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
                     <span>保有評価額合計</span>
                     <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
                 </div>
                 <div class="flex items-baseline gap-1">
                     <span class="text-sm font-semibold text-slate-500">¥</span>
-                    <span id="summaryTotalValue" class="text-2xl font-bold text-slate-900 tabular-nums">0</span>
+                    <span id="summaryTotalValue" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">0</span>
                 </div>
                 <div class="mt-2 text-xs text-slate-500">
-                    投資元本: <span id="summaryTotalCost" class="font-medium text-slate-700 tabular-nums">¥0</span>
+                    元本: <span id="summaryTotalCost" class="font-medium text-slate-700 tabular-nums">¥0</span>
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
                     <span>トータル含み損益</span>
                     <i data-lucide="pie-chart" class="w-4 h-4 text-slate-400"></i>
                 </div>
                 <div class="flex items-baseline gap-2">
-                    <span id="summaryTotalProfit" class="text-2xl font-bold text-slate-900 tabular-nums">¥0</span>
+                    <span id="summaryTotalProfit" class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">¥0</span>
                 </div>
                 <div class="mt-2 text-xs">
                     損益率: <span id="summaryTotalProfitRate" class="font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums">0.00%</span>
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
                 <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
                     <span>選択中ファンド前日比</span>
                     <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>
                 </div>
                 <div id="summarySelectedFundName" class="text-xs font-medium text-slate-700 truncate">-</div>
                 <div class="flex items-baseline gap-2 mt-1">
-                    <span id="summarySelectedChange" class="text-xl font-bold tabular-nums">-</span>
+                    <span id="summarySelectedChange" class="text-lg sm:text-xl font-bold tabular-nums">-</span>
                     <span id="summarySelectedChangePct" class="text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums">-</span>
                 </div>
             </div>
         </section>
 
-        <!-- 詳細チャート & ポートフォリオ入力メモ -->
+        <!-- チャート & 保有メモ -->
         <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- 推移チャート -->
             <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
-                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5">
-                    <div>
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
+                    <div class="min-w-0">
                         <div class="flex items-center gap-2 mb-1">
                             <span id="chartCategoryBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-700">カテゴリー</span>
                             <span id="chartFeeBadge" class="text-[11px] font-medium text-slate-500">信託報酬: -%</span>
                         </div>
-                        <h2 id="chartFundTitle" class="text-lg sm:text-xl font-bold text-slate-900">ファンドを選択してください</h2>
-                        <div class="flex items-baseline gap-3 mt-1.5">
+                        <h2 id="chartFundTitle" class="text-lg sm:text-xl font-bold text-slate-900 truncate">ファンドを選択してください</h2>
+                        <div class="flex flex-wrap items-baseline gap-2.5 mt-1.5">
                             <span id="chartCurrentPrice" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">-</span>
-                            <span class="text-xs text-slate-500 font-medium">円 (1万口あたり)</span>
-                            <span id="chartPriceDiff" class="text-sm font-semibold px-2 py-0.5 rounded-full tabular-nums">-</span>
+                            <span class="text-xs text-slate-500 font-medium">円 (1万口)</span>
+                            <span id="chartPriceDiff" class="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full tabular-nums">-</span>
                         </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <button id="editSelectedPriceBtn" class="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-600 bg-slate-100 hover:bg-brand-50 px-3 py-1.5 rounded-lg transition-colors">
-                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                            <span>基準価額を更新</span>
-                        </button>
-                    </div>
+                    <button id="editSelectedPriceBtn" class="flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-brand-600 bg-slate-100 hover:bg-brand-50 px-3 py-2 rounded-lg transition-colors shrink-0">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        <span>基準価額を更新</span>
+                    </button>
                 </div>
 
-                <!-- 期間切り替えボタン -->
+                <!-- 期間＆比較モード切替 -->
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                     <div class="flex flex-wrap gap-1" id="periodButtons">
-                        <button data-period="1M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">1ヶ月</button>
-                        <button data-period="3M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">3ヶ月</button>
-                        <button data-period="6M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-brand-600 text-white shadow-sm">6ヶ月</button>
-                        <button data-period="1Y" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">1年</button>
-                        <button data-period="3Y" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">3年</button>
-                        <button data-period="ALL" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200">全期間</button>
+                        <button data-period="1M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">1ヶ月</button>
+                        <button data-period="3M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">3ヶ月</button>
+                        <button data-period="6M" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white shadow-sm">6ヶ月</button>
+                        <button data-period="1Y" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">1年</button>
+                        <button data-period="3Y" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">3年</button>
+                        <button data-period="ALL" class="period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">全期間</button>
                     </div>
-                    <div class="text-xs text-slate-500">
-                        期間騰落率: <span id="chartPeriodReturn" class="font-bold tabular-nums">-</span>
+                    <div class="flex items-center gap-2.5">
+                        <button id="toggleCompareBtn" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+                            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                            <span id="compareBtnLabel">全銘柄を比較</span>
+                        </button>
+                        <div class="text-xs text-slate-500">
+                            騰落率: <span id="chartPeriodReturn" class="font-bold tabular-nums">-</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- グラフキャンバス -->
-                <div class="relative flex-1 min-h-[260px] w-full">
+                <!-- キャンバス -->
+                <div class="relative w-full h-64 sm:h-72">
                     <canvas id="navChart"></canvas>
                 </div>
             </div>
 
-            <!-- ポートフォリオ・損益計算メモ -->
+            <!-- 保有・損益計算メモ -->
             <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                             <i data-lucide="calculator" class="w-4 h-4 text-brand-600"></i>
-                            <span>保有・損益計算メモ</span>
+                            <span>保有・損益メモ</span>
                         </h3>
-                        <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500">自動保存</span>
+                        <button id="clearMemoBtn" class="text-xs text-slate-400 hover:text-rose-600 transition-colors">クリア</button>
                     </div>
-                    <p id="memoFundName" class="text-xs font-medium text-slate-500 mb-4 pb-3 border-b border-slate-100 truncate">-</p>
+                    <p id="memoFundName" class="text-xs text-slate-500 truncate">-</p>
 
-                    <div class="space-y-4">
+                    <div class="space-y-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">保有口数（口）</label>
-                            <div class="relative">
-                                <input type="number" id="memoUnits" min="0" step="100" placeholder="例: 100000" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 tabular-nums transition-all">
-                                <span class="absolute right-3 top-2.5 text-xs text-slate-400">口</span>
-                            </div>
-                            <p class="text-[11px] text-slate-400 mt-1">※基準価額は1万口あたりの金額です</p>
+                            <input type="number" id="memoUnits" min="0" step="1" placeholder="例: 250000" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
                         </div>
-
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">平均取得単価（円 / 1万口）</label>
-                            <div class="relative">
-                                <input type="number" id="memoAvgPrice" min="0" step="1" placeholder="例: 22000" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 tabular-nums transition-all">
-                                <span class="absolute right-3 top-2.5 text-xs text-slate-400">円</span>
+                            <input type="number" id="memoAvgPrice" min="0" step="1" placeholder="例: 22500" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/60 space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-500">現在の評価額</span>
+                            <span id="memoCurrentValue" class="font-bold text-slate-900 tabular-nums">¥0</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-500">投資元本</span>
+                            <span id="memoCostBasis" class="font-medium text-slate-700 tabular-nums">¥0</span>
+                        </div>
+                        <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700">含み損益</span>
+                            <div class="text-right">
+                                <div id="memoProfit" class="text-base font-bold text-slate-900 tabular-nums">¥0</div>
+                                <div id="memoProfitRate" class="text-[11px] font-semibold text-slate-500 tabular-nums">0.00%</div>
                             </div>
                         </div>
-
-                        <div class="flex gap-2 pt-1">
-                            <button id="saveMemoBtn" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-2.5 rounded-xl transition-colors">
-                                保存して計算
-                            </button>
-                            <button id="clearMemoBtn" class="px-3 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2.5 rounded-xl transition-colors">
-                                クリア
-                            </button>
-                        </div>
                     </div>
                 </div>
 
-                <!-- 計算結果ボックス -->
-                <div class="mt-6 bg-slate-50 rounded-xl p-4 border border-slate-200/60 space-y-2.5">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-500">現在の評価額</span>
-                        <span id="memoCurrentValue" class="font-bold text-slate-900 tabular-nums">¥0</span>
-                    </div>
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-500">投資元本</span>
-                        <span id="memoCostBasis" class="font-medium text-slate-700 tabular-nums">¥0</span>
-                    </div>
-                    <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
-                        <span class="text-xs font-semibold text-slate-700">含み損益</span>
-                        <div class="text-right">
-                            <div id="memoProfit" class="text-base font-bold text-slate-900 tabular-nums">¥0</div>
-                            <div id="memoProfitRate" class="text-[11px] font-semibold text-slate-500 tabular-nums">0.00%</div>
-                        </div>
-                    </div>
-                </div>
+                <button id="saveMemoBtn" class="mt-4 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+                    メモを保存
+                </button>
             </div>
         </section>
 
-        <!-- 検索・フィルター・並び替えバー -->
+        <!-- フィルター・検索バー -->
         <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
             <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                <!-- 検索 -->
                 <div class="relative flex-1 max-w-md">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" id="searchInput" placeholder="ファンド名で検索（例: S&P500, オルカン）..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
+                    <input type="text" id="searchInput" placeholder="ファンド名で検索（例: オルカン, S&P500）..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
                 </div>
-
-                <!-- 並び替え・お気に入り・表示切替 -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <button id="favFilterBtn" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors">
+                    <button id="favFilterBtn" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">
                         <i data-lucide="star" class="w-3.5 h-3.5"></i>
-                        <span>お気に入りのみ</span>
+                        <span>お気に入り</span>
                     </button>
-
-                    <select id="sortSelect" class="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-                        <option value="navDesc">並び替え: 基準価額が高い順</option>
-                        <option value="navAsc">並び替え: 基準価額が安い順</option>
-                        <option value="changePctDesc">並び替え: 前日比(%)が高い順</option>
-                        <option value="changePctAsc">並び替え: 前日比(%)が低い順</option>
-                        <option value="feeAsc">並び替え: 信託報酬が安い順</option>
-                        <option value="netAssetsDesc">並び替え: 純資産総額が大きい順</option>
+                    <select id="sortSelect" class="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700">
+                        <option value="navDesc">基準価額が高い順</option>
+                        <option value="navAsc">基準価額が安い順</option>
+                        <option value="changePctDesc">前日比(%)が高い順</option>
+                        <option value="changePctAsc">前日比(%)が低い順</option>
+                        <option value="feeAsc">信託報酬が安い順</option>
+                        <option value="netAssetsDesc">純資産が大きい順</option>
                     </select>
-
-                    <div class="flex bg-slate-100 p-1 rounded-xl">
-                        <button id="viewCardBtn" class="p-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all" title="カード表示">
-                            <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                        </button>
-                        <button id="viewTableBtn" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 transition-all" title="テーブル表示">
-                            <i data-lucide="list" class="w-4 h-4"></i>
-                        </button>
-                    </div>
                 </div>
             </div>
-
-            <!-- カテゴリーフィルター -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="categoryFilters">
-                <!-- JSで動的生成 -->
-            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="categoryFilters"></div>
         </section>
 
-        <!-- ファンド一覧エリア -->
-        <section id="fundListContainer">
-            <!-- カード表示コンテナ -->
+        <!-- ファンド一覧 -->
+        <section>
             <div id="fundCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-
-            <!-- テーブル表示コンテナ -->
-            <div id="fundTableWrapper" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
-                                <th class="py-3 px-4 w-10 text-center">★</th>
-                                <th class="py-3 px-4">ファンド名</th>
-                                <th class="py-3 px-4">カテゴリー</th>
-                                <th class="py-3 px-4 text-right">基準価額</th>
-                                <th class="py-3 px-4 text-right">前日比</th>
-                                <th class="py-3 px-4 text-right">純資産総額</th>
-                                <th class="py-3 px-4 text-right">信託報酬(年率)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="fundTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- 空状態メッセージ -->
-            <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200/80 p-12 text-center">
-                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                    <i data-lucide="search-x" class="w-6 h-6"></i>
-                </div>
-                <p class="text-sm font-semibold text-slate-700">条件に一致するファンドが見つかりませんでした</p>
-                <p class="text-xs text-slate-500 mt-1">検索キーワードやフィルター条件を変更してみてください。</p>
-            </div>
         </section>
-
     </main>
-
-    <!-- フッター -->
-    <footer class="mt-auto py-6 border-t border-slate-200 bg-white safe-bottom-bar">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <p>© 2026 投信ナビ Demo Dashboard</p>
-            <p>保有データ・追加銘柄はお使いのブラウザ（localStorage）に自動保存されます。</p>
-        </div>
-    </footer>
 
     <!-- 新規ファンド追加モーダル -->
     <div id="addFundModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden modal-animate">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden modal-animate">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="text-base font-bold text-slate-900">新規ファンドの登録</h3>
                 <button id="closeAddModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
-            <form id="addFundForm" class="p-6 space-y-4">
+            <form id="addFundForm" class="p-6 space-y-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ファンド名 <span class="text-rose-500">*</span></label>
-                    <input type="text" id="newFundName" required placeholder="例: eMAXIS Slim 新興国株式インデックス" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ファンド名 *</label>
+                    <input type="text" id="newFundName" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">カテゴリー <span class="text-rose-500">*</span></label>
-                        <select id="newFundCategory" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">カテゴリー</label>
+                        <select id="newFundCategory" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                             <option value="全世界株式">全世界株式</option>
                             <option value="米国株式">米国株式</option>
                             <option value="先進国株式">先進国株式</option>
                             <option value="国内株式">国内株式</option>
                             <option value="バランス">バランス</option>
-                            <option value="その他">その他</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">運用会社（任意）</label>
-                        <input type="text" id="newFundCompany" placeholder="例: 三菱UFJアセット" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">基準価額（円） *</label>
+                        <input type="number" id="newFundNav" required min="1" value="15000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">現在の基準価額（円） <span class="text-rose-500">*</span></label>
-                        <input type="number" id="newFundNav" required min="1" step="1" placeholder="15000" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">前日比（円）</label>
-                        <input type="number" id="newFundChange" step="1" value="0" placeholder="120" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-                    </div>
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">純資産総額（億円）</label>
-                        <input type="number" id="newFundNetAssets" min="0" step="1" value="1000" placeholder="1000" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        <input type="number" id="newFundChange" value="0" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">信託報酬 年率（%）</label>
-                        <input type="number" id="newFundFee" min="0" step="0.0001" value="0.05775" placeholder="0.05775" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">信託報酬（%）</label>
+                        <input type="number" id="newFundFee" step="0.0001" value="0.05775" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm tabular-nums">
                     </div>
                 </div>
                 <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" id="cancelAddModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">キャンセル</button>
-                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition-colors">追加する</button>
+                    <button type="button" id="cancelAddModalBtn" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-xl">キャンセル</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 rounded-xl">追加</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- 基準価額 更新モーダル -->
+    <!-- 基準価額更新モーダル -->
     <div id="updatePriceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden modal-animate">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -441,875 +336,555 @@
             </div>
             <form id="updatePriceForm" class="p-6 space-y-4">
                 <p id="updateModalFundName" class="text-xs font-medium text-slate-600"></p>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">新しい基準価額（円）</label>
-                    <input type="number" id="updateNavInput" required min="1" step="1" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
-                    <p class="text-[11px] text-slate-400 mt-1">※現在の基準価額との差額が「前日比」として自動反映されます</p>
-                </div>
-                <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" id="cancelUpdateModalBtn" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">キャンセル</button>
-                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition-colors">更新する</button>
+                <input type="number" id="updateNavInput" required min="1" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base font-bold tabular-nums">
+                <div class="flex justify-end gap-2">
+                    <button type="button" id="cancelUpdateModalBtn" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-xl">キャンセル</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-brand-600 rounded-xl">更新</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- トースト通知 -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all">
+    <!-- トースト -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
         <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
-        <span id="toastMessage">保存しました</span>
+        <span id="toastMessage">完了</span>
     </div>
 
     <script>
-        /**
-         * ==========================================
-         * 1. データ生成・初期モックデータ定義
-         * ==========================================
-         */
         const STORAGE_KEY_FUNDS = 'fundtrack_funds_v1';
         const STORAGE_KEY_MEMOS = 'fundtrack_memos_v1';
         const STORAGE_KEY_FAVS = 'fundtrack_favs_v1';
         const STORAGE_KEY_COLOR = 'fundtrack_color_v1';
 
-        // 過去3年分の日次に近い推移データを生成するヘルパー関数
-        function generateMockHistory(currentNav, volatility = 0.012, drift = 0.00045) {
+        function buildHistory(currentNav, volatility = 0.012, drift = 0.0005) {
             const history = [];
-            const totalPoints = 180; // 約3年分の週次〜数日おきのデータポイント
             const now = new Date();
             let price = currentNav;
-
-            // 現在から過去へ逆算して自然なチャートを作成
-            for (let i = 0; i < totalPoints; i++) {
-                const date = new Date(now);
-                date.setDate(now.getDate() - (i * 6)); // 約6日刻みで3年分
-                const dateStr = date.toISOString().split('T')[0];
-                history.unshift({ date: dateStr, value: Math.round(price) });
-
-                // ランダムウォークで過去価格を生成
-                const randomChange = (Math.random() - 0.5) * 2 * volatility;
-                price = price / (1 + drift + randomChange);
+            for (let i = 0; i < 120; i++) {
+                const d = new Date(now);
+                d.setDate(now.getDate() - i * 3);
+                history.unshift({ date: d.toISOString().split('T')[0], value: Math.round(price) });
+                price = price / (1 + drift + (Math.random() - 0.5) * 2 * volatility);
             }
             return history;
         }
 
-        // 代表的なサンプルファンドの初期データ
         const DEFAULT_FUNDS = [
-            {
-                id: 'emaxis-all-country',
-                name: 'eMAXIS Slim 全世界株式（オール・カントリー）',
-                shortName: 'オルカン',
-                company: '三菱UFJアセットマネジメント',
-                category: '全世界株式',
-                nav: 27480,
-                change: 195,
-                netAssets: 48520, // 億円
-                fee: 0.05775,
-                history: generateMockHistory(27480, 0.013, 0.0005)
-            },
-            {
-                id: 'emaxis-sp500',
-                name: 'eMAXIS Slim 米国株式（S&P500）',
-                shortName: 'S&P500',
-                company: '三菱UFJアセットマネジメント',
-                category: '米国株式',
-                nav: 33920,
-                change: 310,
-                netAssets: 61240,
-                fee: 0.09372,
-                history: generateMockHistory(33920, 0.015, 0.0006)
-            },
-            {
-                id: 'rakuten-plus-all-country',
-                name: '楽天・プラス・オールカントリー株式インデックス・ファンド',
-                shortName: '楽天オルカン',
-                company: '楽天投信投資顧問',
-                category: '全世界株式',
-                nav: 13845,
-                change: 92,
-                netAssets: 3420,
-                fee: 0.0561,
-                history: generateMockHistory(13845, 0.013, 0.00048)
-            },
-            {
-                id: 'nissay-foreign-equity',
-                name: 'ニッセイ外国株式インデックスファンド',
-                shortName: 'ニッセイ外株',
-                company: 'ニッセイアセットマネジメント',
-                category: '先進国株式',
-                nav: 41260,
-                change: -145,
-                netAssets: 8930,
-                fee: 0.09889,
-                history: generateMockHistory(41260, 0.014, 0.00052)
-            },
-            {
-                id: 'hifumi-plus',
-                name: 'ひふみプラス',
-                shortName: 'ひふみプラス',
-                company: 'レオス・キャピタルワークス',
-                category: '国内株式',
-                nav: 54180,
-                change: -280,
-                netAssets: 5640,
-                fee: 1.078,
-                history: generateMockHistory(54180, 0.016, 0.0003)
-            },
-            {
-                id: 'emaxis-topix',
-                name: 'eMAXIS Slim 国内株式（TOPIX）',
-                shortName: 'TOPIX',
-                company: '三菱UFJアセットマネジメント',
-                category: '国内株式',
-                nav: 22650,
-                change: 135,
-                netAssets: 4120,
-                fee: 0.143,
-                history: generateMockHistory(22650, 0.014, 0.00038)
-            },
-            {
-                id: 'emaxis-balance-8',
-                name: 'eMAXIS Slim バランス（8資産均等型）',
-                shortName: '8資産均等',
-                company: '三菱UFJアセットマネジメント',
-                category: 'バランス',
-                nav: 17120,
-                change: 48,
-                netAssets: 3890,
-                fee: 0.143,
-                history: generateMockHistory(17120, 0.008, 0.00028)
-            },
-            {
-                id: 'rakuten-vti',
-                name: '楽天・全米株式インデックス・ファンド（楽天・VTI）',
-                shortName: '楽天VTI',
-                company: '楽天投信投資顧問',
-                category: '米国株式',
-                nav: 31540,
-                change: 245,
-                netAssets: 19850,
-                fee: 0.162,
-                history: generateMockHistory(31540, 0.016, 0.00058)
-            }
+            { id: 'emaxis-all-country', name: 'eMAXIS Slim 全世界株式（オール・カントリー）', shortName: 'オルカン', company: '三菱UFJアセットマネジメント', category: '全世界株式', nav: 37224, change: 248, netAssets: 48520, fee: 0.05775, history: buildHistory(37224) },
+            { id: 'emaxis-sp500', name: 'eMAXIS Slim 米国株式（S&P500）', shortName: 'S&P500', company: '三菱UFJアセットマネジメント', category: '米国株式', nav: 44417, change: 332, netAssets: 61240, fee: 0.09372, history: buildHistory(44417) },
+            { id: 'rakuten-plus-all-country', name: '楽天・プラス・オールカントリー株式インデックス・ファンド', shortName: '楽天オルカン', company: '楽天投信投資顧問', category: '全世界株式', nav: 19762, change: 147, netAssets: 3420, fee: 0.0561, history: buildHistory(19762) },
+            { id: 'nissay-foreign-equity', name: 'ニッセイ外国株式インデックスファンド', shortName: 'ニッセイ外株', company: 'ニッセイアセットマネジメント', category: '先進国株式', nav: 59421, change: 417, netAssets: 8930, fee: 0.09889, history: buildHistory(59421) },
+            { id: 'hifumi-plus', name: 'ひふみプラス', shortName: 'ひふみプラス', company: 'レオス・キャピタルワークス', category: '国内株式', nav: 76008, change: -283, netAssets: 5640, fee: 1.078, history: buildHistory(76008) },
+            { id: 'emaxis-topix', name: 'eMAXIS Slim 国内株式（TOPIX）', shortName: 'TOPIX', company: '三菱UFJアセットマネジメント', category: '国内株式', nav: 9916, change: 24, netAssets: 4120, fee: 0.143, history: buildHistory(9916) }
         ];
 
-        /**
-         * ==========================================
-         * 2. アプリケーション状態管理
-         * ==========================================
-         */
-        let state = {
+        const state = {
             funds: [],
-            memos: {},      // { fundId: { units: number, avgPrice: number } }
-            favorites: [],  // [ fundId, ... ]
+            memos: {},
+            favorites: [],
             selectedFundId: null,
             selectedPeriod: '6M',
+            compareAll: false,
             searchQuery: '',
             selectedCategory: 'すべて',
             onlyFavorites: false,
             sortBy: 'navDesc',
-            viewMode: 'card', // 'card' | 'table'
-            colorScheme: 'jp' // 'jp' (赤+/青-) | 'us' (緑+/赤-)
+            colorScheme: 'jp'
         };
 
         let navChartInstance = null;
 
-        // ローカルストレージから読み込み
-        function loadState() {
-            try {
-                const savedFunds = localStorage.getItem(STORAGE_KEY_FUNDS);
-                state.funds = savedFunds ? JSON.parse(savedFunds) : DEFAULT_FUNDS;
+        function formatNumber(n) { return Math.round(n).toLocaleString('ja-JP'); }
+        function formatNetAssets(oku) { return oku >= 10000 ? `${(oku / 10000).toFixed(2)}兆円` : `${Math.round(oku).toLocaleString('ja-JP')}億円`; }
+        function getChangePct(nav, change) { const prev = nav - change; return prev > 0 ? (change / prev) * 100 : 0; }
 
-                const savedMemos = localStorage.getItem(STORAGE_KEY_MEMOS);
-                state.memos = savedMemos ? JSON.parse(savedMemos) : {
-                    'emaxis-all-country': { units: 250000, avgPrice: 22500 },
-                    'emaxis-sp500': { units: 150000, avgPrice: 28000 }
-                };
-
-                const savedFavs = localStorage.getItem(STORAGE_KEY_FAVS);
-                state.favorites = savedFavs ? JSON.parse(savedFavs) : ['emaxis-all-country', 'emaxis-sp500'];
-
-                const savedColor = localStorage.getItem(STORAGE_KEY_COLOR);
-                if (savedColor) state.colorScheme = savedColor;
-
-                if (state.funds.length > 0) {
-                    state.selectedFundId = state.funds[0].id;
-                }
-            } catch (e) {
-                console.error('Failed to load state:', e);
-                state.funds = DEFAULT_FUNDS;
-                state.selectedFundId = DEFAULT_FUNDS[0].id;
+        function getChangeColorClasses(val) {
+            if (val > 0) {
+                return state.colorScheme === 'jp'
+                    ? { text: 'text-rose-600', bg: 'bg-rose-50', hex: '#e11d48', fill: 'rgba(225, 29, 72, 0.12)' }
+                    : { text: 'text-emerald-600', bg: 'bg-emerald-50', hex: '#059669', fill: 'rgba(5, 150, 105, 0.12)' };
             }
+            if (val < 0) {
+                return state.colorScheme === 'jp'
+                    ? { text: 'text-blue-600', bg: 'bg-blue-50', hex: '#2563eb', fill: 'rgba(37, 99, 235, 0.12)' }
+                    : { text: 'text-rose-600', bg: 'bg-rose-50', hex: '#e11d48', fill: 'rgba(225, 29, 72, 0.12)' };
+            }
+            return { text: 'text-slate-600', bg: 'bg-slate-100', hex: '#64748b', fill: 'rgba(100, 116, 139, 0.12)' };
         }
 
-        function saveFunds() {
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+        }
+
+        function saveLocal() {
             localStorage.setItem(STORAGE_KEY_FUNDS, JSON.stringify(state.funds));
-        }
-        function saveMemos() {
             localStorage.setItem(STORAGE_KEY_MEMOS, JSON.stringify(state.memos));
-        }
-        function saveFavorites() {
             localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(state.favorites));
-        }
-        function saveColorScheme() {
             localStorage.setItem(STORAGE_KEY_COLOR, state.colorScheme);
         }
 
-        /**
-         * ==========================================
-         * 3. ユーティリティ関数
-         * ==========================================
-         */
-        function formatNumber(num) {
-            return Math.round(num).toLocaleString('ja-JP');
+        async function clearOldServiceWorkersAndCaches() {
+            try {
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+            } catch (_) {}
         }
 
-        function formatNetAssets(valueInOku) {
-            if (valueInOku >= 10000) {
-                return `${(valueInOku / 10000).toFixed(2)}兆円`;
+        async function loadFundsFromServerOrCache(forceNotify = false) {
+            const banner = document.getElementById('dataSourceBanner');
+            const updatedLabel = document.getElementById('lastUpdatedLabel');
+            try {
+                state.memos = JSON.parse(localStorage.getItem(STORAGE_KEY_MEMOS) || '{}');
+                state.favorites = JSON.parse(localStorage.getItem(STORAGE_KEY_FAVS) || '["emaxis-all-country","emaxis-sp500"]');
+                state.colorScheme = localStorage.getItem(STORAGE_KEY_COLOR) || 'jp';
+            } catch (_) {}
+
+            try {
+                const nonce = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+                const res = await fetch(`./funds.json?v=${nonce}`, {
+                    cache: 'reload',
+                    headers: { 'Cache-Control': 'no-cache' }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        state.funds = data.map(f => ({
+                            ...f,
+                            history: (Array.isArray(f.history) && f.history.length >= 2) ? f.history : buildHistory(f.nav || 20000)
+                        }));
+                        saveLocal();
+                        const latestDate = state.funds
+                            .map(f => f.history?.[f.history.length - 1]?.date)
+                            .filter(Boolean)
+                            .sort()
+                            .pop() || '最新';
+                        const lastMod = res.headers.get('last-modified');
+                        banner.textContent = `最新の funds.json を反映済み（データ日付: ${latestDate}）`;
+                        updatedLabel.textContent = lastMod
+                            ? `基準日: ${latestDate} / 取得: ${new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}`
+                            : `基準日: ${latestDate}`;
+                        if (!state.selectedFundId || !state.funds.some(f => f.id === state.selectedFundId)) {
+                            state.selectedFundId = state.funds[0].id;
+                        }
+                        renderAll();
+                        if (forceNotify) showToast(`最新データ（${latestDate}）に更新しました`);
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                const cached = JSON.parse(localStorage.getItem(STORAGE_KEY_FUNDS) || 'null');
+                state.funds = (Array.isArray(cached) && cached.length > 0) ? cached : DEFAULT_FUNDS;
+            } catch (_) {
+                state.funds = DEFAULT_FUNDS;
             }
-            return `${Math.round(valueInOku).toLocaleString('ja-JP')}億円`;
+            banner.textContent = 'オフライン/キャッシュ表示中（通信回復後に再読み込みしてください）';
+            updatedLabel.textContent = 'キャッシュ起動';
+            if (!state.selectedFundId && state.funds.length > 0) state.selectedFundId = state.funds[0].id;
+            renderAll();
+            if (forceNotify) showToast('キャッシュデータで表示中');
         }
 
-        function getChangeColorClasses(value) {
-            if (value > 0) {
-                return state.colorScheme === 'jp'
-                    ? { text: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200', hex: '#e11d48', fill: 'rgba(225, 29, 72, 0.1)' }
-                    : { text: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', hex: '#059669', fill: 'rgba(5, 150, 105, 0.1)' };
-            } else if (value < 0) {
-                return state.colorScheme === 'jp'
-                    ? { text: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200', hex: '#2563eb', fill: 'rgba(37, 99, 235, 0.1)' }
-                    : { text: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-200', hex: '#e11d48', fill: 'rgba(225, 29, 72, 0.1)' };
-            }
-            return { text: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-200', hex: '#64748b', fill: 'rgba(100, 116, 139, 0.1)' };
-        }
-
-        function getChangePct(nav, change) {
-            const prev = nav - change;
-            if (prev <= 0) return 0;
-            return (change / prev) * 100;
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            const msgEl = document.getElementById('toastMessage');
-            msgEl.textContent = message;
-            toast.classList.remove('hidden');
-            clearTimeout(window.toastTimeout);
-            window.toastTimeout = setTimeout(() => {
-                toast.classList.add('hidden');
-            }, 2500);
-        }
-
-        /**
-         * ==========================================
-         * 4. UIレンダリング関数
-         * ==========================================
-         */
         function renderAll() {
-            renderColorSchemeBtn();
-            renderSummaryCards();
-            renderCategoryFilters();
-            renderFundList();
-            renderSelectedFundDetails();
+            document.getElementById('colorSchemeLabel').textContent = state.colorScheme === 'jp' ? '配色: 日本式(赤+/青-)' : '配色: 欧米式(緑+/赤-)';
+            renderSummary();
+            renderCategories();
+            renderCards();
+            renderSelectedAndChart();
             lucide.createIcons();
         }
 
-        function renderColorSchemeBtn() {
-            const label = document.getElementById('colorSchemeLabel');
-            if (label) {
-                label.textContent = state.colorScheme === 'jp'
-                    ? '配色: 日本式(赤+/青-)'
-                    : '配色: 欧米式(緑+/赤-)';
-            }
-        }
-
-        function renderSummaryCards() {
+        function renderSummary() {
             document.getElementById('summaryTotalFunds').textContent = state.funds.length;
             document.getElementById('summaryFavCount').textContent = state.favorites.length;
 
-            // 保有ポートフォリオ合計計算
-            let totalValue = 0;
-            let totalCost = 0;
-            state.funds.forEach(fund => {
-                const memo = state.memos[fund.id];
-                if (memo && memo.units > 0) {
-                    totalValue += (fund.nav / 10000) * memo.units;
-                    totalCost += (memo.avgPrice / 10000) * memo.units;
+            let totalValue = 0, totalCost = 0;
+            state.funds.forEach(f => {
+                const m = state.memos[f.id];
+                if (m && m.units > 0) {
+                    totalValue += (f.nav / 10000) * m.units;
+                    totalCost += ((m.avgPrice || 0) / 10000) * m.units;
                 }
             });
-
-            const totalProfit = totalValue - totalCost;
-            const totalProfitRate = totalCost > 0 ? (totalProfit / totalCost) * 100 : 0;
+            const profit = totalValue - totalCost;
+            const rate = totalCost > 0 ? (profit / totalCost) * 100 : 0;
+            const pc = getChangeColorClasses(profit);
 
             document.getElementById('summaryTotalValue').textContent = formatNumber(totalValue);
             document.getElementById('summaryTotalCost').textContent = `¥${formatNumber(totalCost)}`;
+            const pEl = document.getElementById('summaryTotalProfit');
+            pEl.textContent = `${profit > 0 ? '+' : ''}¥${formatNumber(profit)}`;
+            pEl.className = `text-xl sm:text-2xl font-bold tabular-nums ${pc.text}`;
+            const rEl = document.getElementById('summaryTotalProfitRate');
+            rEl.textContent = `${rate > 0 ? '+' : ''}${rate.toFixed(2)}%`;
+            rEl.className = `font-semibold px-1.5 py-0.5 rounded tabular-nums ${pc.bg} ${pc.text}`;
 
-            const profitEl = document.getElementById('summaryTotalProfit');
-            const profitRateEl = document.getElementById('summaryTotalProfitRate');
-            const profitColors = getChangeColorClasses(totalProfit);
-
-            profitEl.textContent = `${totalProfit > 0 ? '+' : ''}¥${formatNumber(totalProfit)}`;
-            profitEl.className = `text-2xl font-bold tabular-nums ${profitColors.text}`;
-
-            profitRateEl.textContent = `${totalProfitRate > 0 ? '+' : ''}${totalProfitRate.toFixed(2)}%`;
-            profitRateEl.className = `font-semibold px-1.5 py-0.5 rounded tabular-nums ${profitColors.bg} ${profitColors.text}`;
-
-            // 選択中ファンド前日比
-            const selected = state.funds.find(f => f.id === state.selectedFundId);
-            if (selected) {
-                const pct = getChangePct(selected.nav, selected.change);
-                const c = getChangeColorClasses(selected.change);
-                document.getElementById('summarySelectedFundName').textContent = selected.name;
-                const chEl = document.getElementById('summarySelectedChange');
-                chEl.textContent = `${selected.change > 0 ? '+' : ''}${formatNumber(selected.change)}円`;
-                chEl.className = `text-xl font-bold tabular-nums ${c.text}`;
-
-                const pctEl = document.getElementById('summarySelectedChangePct');
-                pctEl.textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
-                pctEl.className = `text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${c.bg} ${c.text}`;
+            const sel = state.funds.find(f => f.id === state.selectedFundId);
+            if (sel) {
+                const pct = getChangePct(sel.nav, sel.change);
+                const c = getChangeColorClasses(sel.change);
+                document.getElementById('summarySelectedFundName').textContent = sel.shortName || sel.name;
+                const ch = document.getElementById('summarySelectedChange');
+                ch.textContent = `${sel.change > 0 ? '+' : ''}${formatNumber(sel.change)}円`;
+                ch.className = `text-lg sm:text-xl font-bold tabular-nums ${c.text}`;
+                const pe = document.getElementById('summarySelectedChangePct');
+                pe.textContent = `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`;
+                pe.className = `text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${c.bg} ${c.text}`;
             }
         }
 
-        function renderCategoryFilters() {
-            const categories = ['すべて', ...new Set(state.funds.map(f => f.category))];
-            const container = document.getElementById('categoryFilters');
-            container.innerHTML = categories.map(cat => {
-                const active = state.selectedCategory === cat;
-                return `
-                    <button data-category="${cat}" class="category-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                        active
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }">
-                        ${cat}
-                    </button>
-                `;
-            }).join('');
-
-            container.querySelectorAll('.category-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.selectedCategory = btn.dataset.category;
-                    renderCategoryFilters();
-                    renderFundList();
-                });
-            });
+        function renderCategories() {
+            const cats = ['すべて', ...new Set(state.funds.map(f => f.category || 'その他'))];
+            const el = document.getElementById('categoryFilters');
+            el.innerHTML = cats.map(c => `
+                <button data-cat="${c}" class="cat-btn whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-semibold ${state.selectedCategory === c ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${c}</button>
+            `).join('');
+            el.querySelectorAll('.cat-btn').forEach(b => b.addEventListener('click', () => {
+                state.selectedCategory = b.dataset.cat;
+                renderAll();
+            }));
         }
 
-        function getFilteredAndSortedFunds() {
+        function getFilteredFunds() {
             let list = [...state.funds];
-
-            // キーワード検索
-            if (state.searchQuery.trim() !== '') {
+            if (state.searchQuery.trim()) {
                 const q = state.searchQuery.toLowerCase();
-                list = list.filter(f =>
-                    f.name.toLowerCase().includes(q) ||
-                    (f.shortName && f.shortName.toLowerCase().includes(q)) ||
-                    (f.company && f.company.toLowerCase().includes(q)) ||
-                    f.category.toLowerCase().includes(q)
-                );
+                list = list.filter(f => f.name.toLowerCase().includes(q) || (f.shortName || '').toLowerCase().includes(q));
             }
-
-            // カテゴリーフィルター
-            if (state.selectedCategory !== 'すべて') {
-                list = list.filter(f => f.category === state.selectedCategory);
-            }
-
-            // お気に入りフィルター
-            if (state.onlyFavorites) {
-                list = list.filter(f => state.favorites.includes(f.id));
-            }
-
-            // 並び替え
+            if (state.selectedCategory !== 'すべて') list = list.filter(f => (f.category || 'その他') === state.selectedCategory);
+            if (state.onlyFavorites) list = list.filter(f => state.favorites.includes(f.id));
             list.sort((a, b) => {
                 switch (state.sortBy) {
-                    case 'navDesc': return b.nav - a.nav;
                     case 'navAsc': return a.nav - b.nav;
                     case 'changePctDesc': return getChangePct(b.nav, b.change) - getChangePct(a.nav, a.change);
                     case 'changePctAsc': return getChangePct(a.nav, a.change) - getChangePct(b.nav, b.change);
-                    case 'feeAsc': return a.fee - b.fee;
-                    case 'netAssetsDesc': return b.netAssets - a.netAssets;
-                    default: return 0;
+                    case 'feeAsc': return (a.fee || 0) - (b.fee || 0);
+                    case 'netAssetsDesc': return (b.netAssets || 0) - (a.netAssets || 0);
+                    default: return b.nav - a.nav;
                 }
             });
-
             return list;
         }
 
-        function renderFundList() {
-            const funds = getFilteredAndSortedFunds();
-            const cardsGrid = document.getElementById('fundCardsGrid');
-            const tableWrapper = document.getElementById('fundTableWrapper');
-            const tableBody = document.getElementById('fundTableBody');
-            const emptyState = document.getElementById('emptyState');
-
-            if (funds.length === 0) {
-                cardsGrid.classList.add('hidden');
-                tableWrapper.classList.add('hidden');
-                emptyState.classList.remove('hidden');
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-
-            if (state.viewMode === 'card') {
-                cardsGrid.classList.remove('hidden');
-                tableWrapper.classList.add('hidden');
-
-                cardsGrid.innerHTML = funds.map(fund => {
-                    const isSelected = fund.id === state.selectedFundId;
-                    const isFav = state.favorites.includes(fund.id);
-                    const pct = getChangePct(fund.nav, fund.change);
-                    const c = getChangeColorClasses(fund.change);
-                    const hasHolding = state.memos[fund.id] && state.memos[fund.id].units > 0;
-
-                    return `
-                        <div data-id="${fund.id}" class="fund-card cursor-pointer bg-white rounded-2xl p-5 border transition-all hover:shadow-md ${
-                            isSelected ? 'border-brand-500 ring-2 ring-brand-500/15 shadow-sm' : 'border-slate-200/80 shadow-sm'
-                        }">
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${fund.category}</span>
-                                    ${hasHolding ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">保有中</span>' : ''}
-                                </div>
-                                <button data-fav-id="${fund.id}" class="fav-toggle-btn p-1 -m-1 rounded-lg hover:bg-slate-100 transition-colors" title="お気に入り切替">
-                                    <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}"></i>
-                                </button>
-                            </div>
-
-                            <h3 class="text-sm font-bold text-slate-900 leading-snug line-clamp-2 min-h-[2.5rem] mb-3">${fund.name}</h3>
-
-                            <div class="flex items-end justify-between gap-2 mb-4">
-                                <div>
-                                    <div class="text-[11px] text-slate-400 font-medium">基準価額 (1万口)</div>
-                                    <div class="text-2xl font-bold text-slate-900 tabular-nums leading-tight">
-                                        ${formatNumber(fund.nav)}<span class="text-xs font-medium text-slate-500 ml-0.5">円</span>
-                                    </div>
-                                </div>
-                                <div class="text-right">
-                                    <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full tabular-nums ${c.bg} ${c.text}">
-                                        ${fund.change > 0 ? '+' : ''}${formatNumber(fund.change)}円 (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-100 text-xs">
-                                <div>
-                                    <span class="text-slate-400 block text-[10px]">純資産総額</span>
-                                    <span class="font-semibold text-slate-700 tabular-nums">${formatNetAssets(fund.netAssets)}</span>
-                                </div>
-                                <div class="text-right">
-                                    <span class="text-slate-400 block text-[10px]">信託報酬 (年率)</span>
-                                    <span class="font-semibold text-slate-700 tabular-nums">${fund.fee.toFixed(4).replace(/\.?0+$/, '')}%</span>
-                                </div>
-                            </div>
+        function renderCards() {
+            const funds = getFilteredFunds();
+            const grid = document.getElementById('fundCardsGrid');
+            grid.innerHTML = funds.map(f => {
+                const isSel = f.id === state.selectedFundId;
+                const isFav = state.favorites.includes(f.id);
+                const pct = getChangePct(f.nav, f.change);
+                const c = getChangeColorClasses(f.change);
+                return `
+                    <div data-id="${f.id}" class="fund-card cursor-pointer bg-white rounded-2xl p-5 border transition-all hover:shadow-md ${isSel ? 'border-brand-500 ring-2 ring-brand-500/15' : 'border-slate-200/80'}">
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${f.category || 'その他'}</span>
+                            <button data-fav="${f.id}" class="fav-btn p-1 -m-1 rounded-lg hover:bg-slate-100">
+                                <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}"></i>
+                            </button>
                         </div>
-                    `;
-                }).join('');
-            } else {
-                cardsGrid.classList.add('hidden');
-                tableWrapper.classList.remove('hidden');
+                        <h3 class="text-sm font-bold text-slate-900 line-clamp-2 min-h-[2.5rem] mb-3">${f.name}</h3>
+                        <div class="flex items-end justify-between gap-2 mb-3">
+                            <div>
+                                <div class="text-[11px] text-slate-400">基準価額</div>
+                                <div class="text-2xl font-bold text-slate-900 tabular-nums">${formatNumber(f.nav)}<span class="text-xs text-slate-500 ml-0.5">円</span></div>
+                            </div>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full tabular-nums ${c.bg} ${c.text}">
+                                ${f.change > 0 ? '+' : ''}${formatNumber(f.change)} (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 pt-3 border-t border-slate-100 text-xs">
+                            <div><span class="text-slate-400 text-[10px] block">純資産</span><span class="font-semibold text-slate-700 tabular-nums">${formatNetAssets(f.netAssets || 0)}</span></div>
+                            <div class="text-right"><span class="text-slate-400 text-[10px] block">信託報酬</span><span class="font-semibold text-slate-700 tabular-nums">${f.fee ?? '-'}%</span></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
-                tableBody.innerHTML = funds.map(fund => {
-                    const isSelected = fund.id === state.selectedFundId;
-                    const isFav = state.favorites.includes(fund.id);
-                    const pct = getChangePct(fund.nav, fund.change);
-                    const c = getChangeColorClasses(fund.change);
-
-                    return `
-                        <tr data-id="${fund.id}" class="fund-row cursor-pointer transition-colors hover:bg-slate-50 ${isSelected ? 'bg-brand-50/40' : ''}">
-                            <td class="py-3.5 px-4 text-center">
-                                <button data-fav-id="${fund.id}" class="fav-toggle-btn p-1 rounded-lg hover:bg-slate-200/60">
-                                    <i data-lucide="star" class="w-4 h-4 ${isFav ? 'fill-amber-400 text-amber-400' : 'text-slate-300'}"></i>
-                                </button>
-                            </td>
-                            <td class="py-3.5 px-4">
-                                <div class="font-bold text-slate-900">${fund.name}</div>
-                                <div class="text-[11px] text-slate-400">${fund.company || ''}</div>
-                            </td>
-                            <td class="py-3.5 px-4">
-                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">${fund.category}</span>
-                            </td>
-                            <td class="py-3.5 px-4 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                                ${formatNumber(fund.nav)}円
-                            </td>
-                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                <span class="inline-block text-xs font-bold px-2 py-0.5 rounded-full tabular-nums ${c.bg} ${c.text}">
-                                    ${fund.change > 0 ? '+' : ''}${formatNumber(fund.change)} (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)
-                                </span>
-                            </td>
-                            <td class="py-3.5 px-4 text-right text-slate-700 font-medium tabular-nums whitespace-nowrap">
-                                ${formatNetAssets(fund.netAssets)}
-                            </td>
-                            <td class="py-3.5 px-4 text-right text-slate-700 font-medium tabular-nums whitespace-nowrap">
-                                ${fund.fee.toFixed(4).replace(/\.?0+$/, '')}%
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            // クリックイベント割り当て
-            document.querySelectorAll('.fund-card, .fund-row').forEach(el => {
-                el.addEventListener('click', (e) => {
-                    if (e.target.closest('.fav-toggle-btn')) return;
-                    state.selectedFundId = el.dataset.id;
-                    renderAll();
-                });
-            });
-
-            document.querySelectorAll('.fav-toggle-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const id = btn.dataset.favId;
-                    if (state.favorites.includes(id)) {
-                        state.favorites = state.favorites.filter(fid => fid !== id);
-                    } else {
-                        state.favorites.push(id);
-                    }
-                    saveFavorites();
-                    renderAll();
-                });
-            });
-
-            lucide.createIcons();
+            grid.querySelectorAll('.fund-card').forEach(el => el.addEventListener('click', () => {
+                state.selectedFundId = el.dataset.id;
+                renderAll();
+            }));
+            grid.querySelectorAll('.fav-btn').forEach(btn => btn.addEventListener('click', e => {
+                e.stopPropagation();
+                const id = btn.dataset.fav;
+                state.favorites = state.favorites.includes(id) ? state.favorites.filter(x => x !== id) : [...state.favorites, id];
+                saveLocal();
+                renderAll();
+            }));
         }
 
-        function renderSelectedFundDetails() {
-            const fund = state.funds.find(f => f.id === state.selectedFundId);
+        function renderSelectedAndChart() {
+            const fund = state.funds.find(f => f.id === state.selectedFundId) || state.funds[0];
             if (!fund) return;
-
             const pct = getChangePct(fund.nav, fund.change);
             const c = getChangeColorClasses(fund.change);
 
-            document.getElementById('chartCategoryBadge').textContent = fund.category;
-            document.getElementById('chartFeeBadge').textContent = `信託報酬: ${fund.fee.toFixed(4).replace(/\.?0+$/, '')}%`;
+            document.getElementById('chartCategoryBadge').textContent = fund.category || 'その他';
+            document.getElementById('chartFeeBadge').textContent = `信託報酬: ${fund.fee ?? '-'}%`;
             document.getElementById('chartFundTitle').textContent = fund.name;
             document.getElementById('chartCurrentPrice').textContent = formatNumber(fund.nav);
+            const diff = document.getElementById('chartPriceDiff');
+            diff.textContent = `${fund.change > 0 ? '+' : ''}${formatNumber(fund.change)}円 (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+            diff.className = `text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full tabular-nums ${c.bg} ${c.text}`;
 
-            const diffBadge = document.getElementById('chartPriceDiff');
-            diffBadge.textContent = `${fund.change > 0 ? '+' : ''}${formatNumber(fund.change)}円 (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)`;
-            diffBadge.className = `text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full tabular-nums ${c.bg} ${c.text}`;
-
-            // チャート描画
-            renderChart(fund);
-
-            // 損益計算メモの反映
             document.getElementById('memoFundName').textContent = fund.name;
-            const memo = state.memos[fund.id] || { units: '', avgPrice: '' };
+            const memo = state.memos[fund.id] || {};
             document.getElementById('memoUnits').value = memo.units || '';
             document.getElementById('memoAvgPrice').value = memo.avgPrice || '';
-            updateMemoCalculation(fund);
+            updateMemoCalc(fund);
+
+            drawChart(fund);
         }
 
-        function updateMemoCalculation(fund) {
+        function updateMemoCalc(fund) {
             const units = Number(document.getElementById('memoUnits').value) || 0;
-            const avgPrice = Number(document.getElementById('memoAvgPrice').value) || 0;
-
-            const currentValue = (fund.nav / 10000) * units;
-            const costBasis = (avgPrice / 10000) * units;
-            const profit = currentValue - costBasis;
-            const profitRate = costBasis > 0 ? (profit / costBasis) * 100 : 0;
-
-            document.getElementById('memoCurrentValue').textContent = `¥${formatNumber(currentValue)}`;
-            document.getElementById('memoCostBasis').textContent = `¥${formatNumber(costBasis)}`;
-
-            const profitEl = document.getElementById('memoProfit');
-            const rateEl = document.getElementById('memoProfitRate');
+            const avg = Number(document.getElementById('memoAvgPrice').value) || 0;
+            const val = (fund.nav / 10000) * units;
+            const cost = (avg / 10000) * units;
+            const profit = val - cost;
+            const rate = cost > 0 ? (profit / cost) * 100 : 0;
             const c = getChangeColorClasses(profit);
 
-            profitEl.textContent = `${profit > 0 ? '+' : ''}¥${formatNumber(profit)}`;
-            profitEl.className = `text-base font-bold tabular-nums ${units > 0 && avgPrice > 0 ? c.text : 'text-slate-900'}`;
-
-            rateEl.textContent = `${profitRate > 0 ? '+' : ''}${profitRate.toFixed(2)}%`;
-            rateEl.className = `text-[11px] font-semibold tabular-nums ${units > 0 && avgPrice > 0 ? c.text : 'text-slate-500'}`;
+            document.getElementById('memoCurrentValue').textContent = `¥${formatNumber(val)}`;
+            document.getElementById('memoCostBasis').textContent = `¥${formatNumber(cost)}`;
+            const pe = document.getElementById('memoProfit');
+            pe.textContent = `${profit > 0 ? '+' : ''}¥${formatNumber(profit)}`;
+            pe.className = `text-base font-bold tabular-nums ${units && avg ? c.text : 'text-slate-900'}`;
+            const re = document.getElementById('memoProfitRate');
+            re.textContent = `${rate > 0 ? '+' : ''}${rate.toFixed(2)}%`;
+            re.className = `text-[11px] font-semibold tabular-nums ${units && avg ? c.text : 'text-slate-500'}`;
         }
 
-        function renderChart(fund) {
-            const canvas = document.getElementById('navChart');
-            const ctx = canvas.getContext('2d');
+        function drawChart(fund) {
+            const ctx = document.getElementById('navChart').getContext('2d');
+            if (navChartInstance) navChartInstance.destroy();
 
-            // 期間でデータをフィルタリング
-            let dataPoints = [...fund.history];
             const now = new Date();
-            let cutoffDate = new Date();
+            const cutoff = new Date();
+            if (state.selectedPeriod === '1M') cutoff.setMonth(now.getMonth() - 1);
+            else if (state.selectedPeriod === '3M') cutoff.setMonth(now.getMonth() - 3);
+            else if (state.selectedPeriod === '6M') cutoff.setMonth(now.getMonth() - 6);
+            else if (state.selectedPeriod === '1Y') cutoff.setFullYear(now.getFullYear() - 1);
+            else if (state.selectedPeriod === '3Y') cutoff.setFullYear(now.getFullYear() - 3);
+            else cutoff.setFullYear(2000);
 
-            switch (state.selectedPeriod) {
-                case '1M': cutoffDate.setMonth(now.getMonth() - 1); break;
-                case '3M': cutoffDate.setMonth(now.getMonth() - 3); break;
-                case '6M': cutoffDate.setMonth(now.getMonth() - 6); break;
-                case '1Y': cutoffDate.setFullYear(now.getFullYear() - 1); break;
-                case '3Y': cutoffDate.setFullYear(now.getFullYear() - 3); break;
-                case 'ALL': cutoffDate = new Date('2000-01-01'); break;
+            const retEl = document.getElementById('chartPeriodReturn');
+
+            if (state.compareAll) {
+                const palette = ['#4f46e5', '#e11d48', '#059669', '#d97706', '#2563eb', '#9333ea', '#0891b2', '#db2777'];
+                const base = (fund.history || []).filter(p => new Date(p.date) >= cutoff);
+                const hist = base.length >= 2 ? base : (fund.history || []).slice(-5);
+                const labels = hist.map(p => p.date.replace(/-/g, '/'));
+
+                const datasets = state.funds.map((f, i) => {
+                    const fh = (f.history || []).filter(p => new Date(p.date) >= cutoff);
+                    const arr = fh.length >= 2 ? fh : (f.history || []).slice(-5);
+                    const start = arr[0]?.value || f.nav || 1;
+                    const map = new Map(arr.map(p => [p.date, p.value]));
+                    const color = palette[i % palette.length];
+                    return {
+                        label: f.shortName || f.name,
+                        data: hist.map(p => {
+                            const v = map.get(p.date);
+                            return v === undefined ? null : Number((((v - start) / start) * 100).toFixed(2));
+                        }),
+                        borderColor: color,
+                        backgroundColor: color,
+                        borderWidth: f.id === fund.id ? 2.8 : 1.6,
+                        tension: 0.25,
+                        spanGaps: true,
+                        pointRadius: 0
+                    };
+                });
+
+                retEl.textContent = `全${state.funds.length}銘柄 比較中`;
+                retEl.className = 'font-bold text-brand-600';
+
+                navChartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 11 } } },
+                            y: { position: 'right', ticks: { callback: v => `${v > 0 ? '+' : ''}${v}%`, font: { size: 11 } } }
+                        }
+                    }
+                });
+                return;
             }
 
-            let filtered = dataPoints.filter(p => new Date(p.date) >= cutoffDate);
-            if (filtered.length < 2) filtered = dataPoints.slice(-Math.min(5, dataPoints.length));
+            const filtered = (fund.history || []).filter(p => new Date(p.date) >= cutoff);
+            const arr = filtered.length >= 2 ? filtered : (fund.history || []).slice(-5);
+            const start = arr[0]?.value || fund.nav;
+            const end = arr[arr.length - 1]?.value || fund.nav;
+            const ret = start > 0 ? ((end - start) / start) * 100 : 0;
+            const c = getChangeColorClasses(ret);
 
-            // 期間騰落率の計算
-            const startVal = filtered[0]?.value || fund.nav;
-            const endVal = filtered[filtered.length - 1]?.value || fund.nav;
-            const periodReturn = startVal > 0 ? ((endVal - startVal) / startVal) * 100 : 0;
-            const returnColor = getChangeColorClasses(periodReturn);
+            retEl.textContent = `${ret > 0 ? '+' : ''}${ret.toFixed(2)}%`;
+            retEl.className = `font-bold tabular-nums ${c.text}`;
 
-            const returnEl = document.getElementById('chartPeriodReturn');
-            returnEl.textContent = `${periodReturn > 0 ? '+' : ''}${periodReturn.toFixed(2)}%`;
-            returnEl.className = `font-bold tabular-nums ${returnColor.text}`;
-
-            const labels = filtered.map(p => {
-                const parts = p.date.split('-');
-                return `${parts[0]}/${parts[1]}/${parts[2]}`;
-            });
-            const values = filtered.map(p => p.value);
-
-            if (navChartInstance) {
-                navChartInstance.destroy();
-            }
-
-            // グラデーション作成
-            const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-            gradient.addColorStop(0, returnColor.fill);
-            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            const grad = ctx.createLinearGradient(0, 0, 0, 260);
+            grad.addColorStop(0, c.fill);
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
 
             navChartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: labels,
+                    labels: arr.map(p => p.date.replace(/-/g, '/')),
                     datasets: [{
                         label: '基準価額 (円)',
-                        data: values,
-                        borderColor: returnColor.hex,
-                        backgroundColor: gradient,
+                        data: arr.map(p => p.value),
+                        borderColor: c.hex,
+                        backgroundColor: grad,
                         borderWidth: 2.2,
                         fill: true,
                         tension: 0.25,
-                        pointRadius: 0,
-                        pointHoverRadius: 5,
-                        pointHoverBackgroundColor: returnColor.hex,
-                        pointHoverBorderColor: '#ffffff',
-                        pointHoverBorderWidth: 2
+                        pointRadius: 0
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: 'rgba(15, 23, 42, 0.92)',
-                            titleColor: '#94a3b8',
-                            bodyColor: '#ffffff',
-                            titleFont: { size: 11, weight: '500' },
-                            bodyFont: { size: 14, weight: '700' },
-                            padding: 10,
-                            cornerRadius: 10,
-                            displayColors: false,
-                            callbacks: {
-                                label: (context) => `${formatNumber(context.parsed.y)} 円`
-                            }
-                        }
-                    },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: false } },
                     scales: {
-                        x: {
-                            grid: { display: false },
-                            ticks: {
-                                maxTicksLimit: 6,
-                                color: '#94a3b8',
-                                font: { size: 11 }
-                            }
-                        },
-                        y: {
-                            position: 'right',
-                            grid: {
-                                color: '#f1f5f9',
-                                borderDash: [4, 4]
-                            },
-                            ticks: {
-                                color: '#64748b',
-                                font: { size: 11 },
-                                callback: (value) => value.toLocaleString('ja-JP')
-                            }
-                        }
+                        x: { grid: { display: false }, ticks: { maxTicksLimit: 6, font: { size: 11 } } },
+                        y: { position: 'right', ticks: { callback: v => Number(v).toLocaleString('ja-JP'), font: { size: 11 } } }
                     }
                 }
             });
         }
 
-        /**
-         * ==========================================
-         * 5. イベントリスナーの登録
-         * ==========================================
-         */
-        function initEventListeners() {
-            // 配色切り替え（日本式 ⇔ 欧米式）
+        function bindEvents() {
+            document.getElementById('reloadDataBtn').addEventListener('click', async () => {
+                await clearOldServiceWorkersAndCaches();
+                await loadFundsFromServerOrCache(true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    loadFundsFromServerOrCache(false);
+                }
+            });
             document.getElementById('toggleColorSchemeBtn').addEventListener('click', () => {
                 state.colorScheme = state.colorScheme === 'jp' ? 'us' : 'jp';
-                saveColorScheme();
+                saveLocal();
                 renderAll();
-                showToast(state.colorScheme === 'jp' ? '日本式配色（赤+/青-）に変更しました' : '欧米式配色（緑+/赤-）に変更しました');
             });
-
-            // 期間切り替えボタン
-            document.querySelectorAll('.period-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    state.selectedPeriod = btn.dataset.period;
-                    document.querySelectorAll('.period-btn').forEach(b => {
-                        b.className = 'period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200';
-                    });
-                    btn.className = 'period-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors bg-brand-600 text-white shadow-sm';
-                    const fund = state.funds.find(f => f.id === state.selectedFundId);
-                    if (fund) renderChart(fund);
-                });
+            document.querySelectorAll('.period-btn').forEach(btn => btn.addEventListener('click', () => {
+                state.selectedPeriod = btn.dataset.period;
+                document.querySelectorAll('.period-btn').forEach(b => b.className = 'period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200');
+                btn.className = 'period-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-brand-600 text-white shadow-sm';
+                renderSelectedAndChart();
+            }));
+            document.getElementById('toggleCompareBtn').addEventListener('click', () => {
+                state.compareAll = !state.compareAll;
+                document.getElementById('compareBtnLabel').textContent = state.compareAll ? '単一銘柄に戻す' : '全銘柄を比較';
+                renderSelectedAndChart();
             });
-
-            // 検索入力
-            document.getElementById('searchInput').addEventListener('input', (e) => {
-                state.searchQuery = e.target.value;
-                renderFundList();
-            });
-
-            // お気に入りのみフィルター
-            document.getElementById('favFilterBtn').addEventListener('click', (e) => {
+            document.getElementById('searchInput').addEventListener('input', e => { state.searchQuery = e.target.value; renderCards(); });
+            document.getElementById('favFilterBtn').addEventListener('click', e => {
                 state.onlyFavorites = !state.onlyFavorites;
-                const btn = e.currentTarget;
-                if (state.onlyFavorites) {
-                    btn.className = 'flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-700 transition-colors';
-                } else {
-                    btn.className = 'flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors';
-                }
-                renderFundList();
+                e.currentTarget.className = state.onlyFavorites
+                    ? 'flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-700'
+                    : 'flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600';
+                renderCards();
             });
-
-            // 並び替え
-            document.getElementById('sortSelect').addEventListener('change', (e) => {
-                state.sortBy = e.target.value;
-                renderFundList();
-            });
-
-            // 表示モード切替（カード / テーブル）
-            const cardBtn = document.getElementById('viewCardBtn');
-            const tableBtn = document.getElementById('viewTableBtn');
-            cardBtn.addEventListener('click', () => {
-                state.viewMode = 'card';
-                cardBtn.className = 'p-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all';
-                tableBtn.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-900 transition-all';
-                renderFundList();
-            });
-            tableBtn.addEventListener('click', () => {
-                state.viewMode = 'table';
-                tableBtn.className = 'p-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all';
-                cardBtn.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-900 transition-all';
-                renderFundList();
-            });
-
-            // 損益計算メモの保存・クリア
+            document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; renderCards(); });
+            ['memoUnits', 'memoAvgPrice'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+                const f = state.funds.find(x => x.id === state.selectedFundId);
+                if (f) updateMemoCalc(f);
+            }));
             document.getElementById('saveMemoBtn').addEventListener('click', () => {
-                const fund = state.funds.find(f => f.id === state.selectedFundId);
-                if (!fund) return;
-                const units = Number(document.getElementById('memoUnits').value) || 0;
-                const avgPrice = Number(document.getElementById('memoAvgPrice').value) || 0;
-                state.memos[fund.id] = { units, avgPrice };
-                saveMemos();
+                if (!state.selectedFundId) return;
+                state.memos[state.selectedFundId] = {
+                    units: Number(document.getElementById('memoUnits').value) || 0,
+                    avgPrice: Number(document.getElementById('memoAvgPrice').value) || 0
+                };
+                saveLocal();
                 renderAll();
-                showToast('保有・損益メモを保存しました');
+                showToast('メモを保存しました');
             });
-
             document.getElementById('clearMemoBtn').addEventListener('click', () => {
-                const fund = state.funds.find(f => f.id === state.selectedFundId);
-                if (!fund) return;
-                delete state.memos[fund.id];
-                saveMemos();
+                delete state.memos[state.selectedFundId];
+                saveLocal();
                 renderAll();
                 showToast('メモをクリアしました');
             });
 
-            ['memoUnits', 'memoAvgPrice'].forEach(id => {
-                document.getElementById(id).addEventListener('input', () => {
-                    const fund = state.funds.find(f => f.id === state.selectedFundId);
-                    if (fund) updateMemoCalculation(fund);
-                });
-            });
-
-            // 新規ファンド追加モーダル制御
             const addModal = document.getElementById('addFundModal');
             document.getElementById('openAddModalBtn').addEventListener('click', () => addModal.classList.remove('hidden'));
             document.getElementById('closeAddModalBtn').addEventListener('click', () => addModal.classList.add('hidden'));
             document.getElementById('cancelAddModalBtn').addEventListener('click', () => addModal.classList.add('hidden'));
-
-            document.getElementById('addFundForm').addEventListener('submit', (e) => {
+            document.getElementById('addFundForm').addEventListener('submit', e => {
                 e.preventDefault();
                 const name = document.getElementById('newFundName').value.trim();
-                const category = document.getElementById('newFundCategory').value;
-                const company = document.getElementById('newFundCompany').value.trim() || 'ユーザー登録';
                 const nav = Number(document.getElementById('newFundNav').value);
-                const change = Number(document.getElementById('newFundChange').value) || 0;
-                const netAssets = Number(document.getElementById('newFundNetAssets').value) || 0;
-                const fee = Number(document.getElementById('newFundFee').value) || 0;
-
-                const newFund = {
+                const f = {
                     id: 'custom-' + Date.now(),
                     name,
-                    company,
-                    category,
+                    shortName: name.slice(0, 10),
+                    category: document.getElementById('newFundCategory').value,
                     nav,
-                    change,
-                    netAssets,
-                    fee,
-                    history: generateMockHistory(nav, 0.012, 0.0004)
+                    change: Number(document.getElementById('newFundChange').value) || 0,
+                    netAssets: 1000,
+                    fee: Number(document.getElementById('newFundFee').value) || 0,
+                    history: buildHistory(nav)
                 };
-
-                state.funds.unshift(newFund);
-                state.selectedFundId = newFund.id;
-                saveFunds();
+                state.funds.unshift(f);
+                state.selectedFundId = f.id;
+                saveLocal();
                 addModal.classList.add('hidden');
                 e.target.reset();
                 renderAll();
-                showToast(`「${name}」を追加しました`);
+                showToast('ファンドを追加しました');
             });
 
-            // 基準価額更新モーダル制御
-            const updateModal = document.getElementById('updatePriceModal');
+            const updModal = document.getElementById('updatePriceModal');
             document.getElementById('editSelectedPriceBtn').addEventListener('click', () => {
-                const fund = state.funds.find(f => f.id === state.selectedFundId);
-                if (!fund) return;
-                document.getElementById('updateModalFundName').textContent = fund.name;
-                document.getElementById('updateNavInput').value = fund.nav;
-                updateModal.classList.remove('hidden');
+                const f = state.funds.find(x => x.id === state.selectedFundId);
+                if (!f) return;
+                document.getElementById('updateModalFundName').textContent = f.name;
+                document.getElementById('updateNavInput').value = f.nav;
+                updModal.classList.remove('hidden');
             });
-            document.getElementById('closeUpdateModalBtn').addEventListener('click', () => updateModal.classList.add('hidden'));
-            document.getElementById('cancelUpdateModalBtn').addEventListener('click', () => updateModal.classList.add('hidden'));
-
-            document.getElementById('updatePriceForm').addEventListener('submit', (e) => {
+            document.getElementById('closeUpdateModalBtn').addEventListener('click', () => updModal.classList.add('hidden'));
+            document.getElementById('cancelUpdateModalBtn').addEventListener('click', () => updModal.classList.add('hidden'));
+            document.getElementById('updatePriceForm').addEventListener('submit', e => {
                 e.preventDefault();
-                const fund = state.funds.find(f => f.id === state.selectedFundId);
-                if (!fund) return;
-                const newNav = Number(document.getElementById('updateNavInput').value);
-                if (newNav > 0) {
-                    fund.change = newNav - fund.nav;
-                    fund.nav = newNav;
-                    const todayStr = new Date().toISOString().split('T')[0];
-                    const lastPoint = fund.history[fund.history.length - 1];
-                    if (lastPoint && lastPoint.date === todayStr) {
-                        lastPoint.value = newNav;
-                    } else {
-                        fund.history.push({ date: todayStr, value: newNav });
-                    }
-                    saveFunds();
-                    updateModal.classList.add('hidden');
+                const f = state.funds.find(x => x.id === state.selectedFundId);
+                const nextNav = Number(document.getElementById('updateNavInput').value);
+                if (f && nextNav > 0) {
+                    f.change = nextNav - f.nav;
+                    f.nav = nextNav;
+                    f.history.push({ date: new Date().toISOString().split('T')[0], value: nextNav });
+                    saveLocal();
+                    updModal.classList.add('hidden');
                     renderAll();
                     showToast('基準価額を更新しました');
                 }
             });
         }
 
-        // アプリ起動
-        window.addEventListener('DOMContentLoaded', () => {
-            loadState();
-            initEventListeners();
-            renderAll();
+        window.addEventListener('DOMContentLoaded', async () => {
+            bindEvents();
+            await clearOldServiceWorkersAndCaches();
+            await loadFundsFromServerOrCache(false);
         });
     </script>
 </body>
