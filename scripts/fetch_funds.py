@@ -1,0 +1,201 @@
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+import requests
+from bs4 import BeautifulSoup
+
+# 日本時間 (JST)
+JST = timezone(timedelta(hours=9))
+TODAY_STR = datetime.now(JST).strftime("%Y-%m-%d")
+OUTPUT_FILE = "funds.json"
+
+# 取得対象ファンドの設定（Yahoo!ファイナンスの投信コード等を指定）
+# ※コードは各ファンドの実際の銘柄コードに合わせて調整してください
+FUNDS_CONFIG = [
+    {
+        "id": "emaxis-all-country",
+        "code": "0331418A",
+        "name": "eMAXIS Slim 全世界株式（オール・カントリー）",
+        "shortName": "オルカン",
+        "company": "三菱UFJアセットマネジメント",
+        "category": "全世界株式",
+        "fee": 0.05775,
+        "default_nav": 27480,
+        "default_net_assets": 48520,
+    },
+    {
+        "id": "emaxis-sp500",
+        "code": "03311187",
+        "name": "eMAXIS Slim 米国株式（S&P500）",
+        "shortName": "S&P500",
+        "company": "三菱UFJアセットマネジメント",
+        "category": "米国株式",
+        "fee": 0.09372,
+        "default_nav": 33920,
+        "default_net_assets": 61240,
+    },
+    {
+        "id": "rakuten-plus-all-country",
+        "code": "9I31223A",
+        "name": "楽天・プラス・オールカントリー株式インデックス・ファンド",
+        "shortName": "楽天オルカン",
+        "company": "楽天投信投資顧問",
+        "category": "全世界株式",
+        "fee": 0.0561,
+        "default_nav": 13845,
+        "default_net_assets": 3420,
+    },
+    {
+        "id": "nissay-foreign-equity",
+        "code": "2931113C",
+        "name": "ニッセイ外国株式インデックスファンド",
+        "shortName": "ニッセイ外株",
+        "company": "ニッセイアセットマネジメント",
+        "category": "先進国株式",
+        "fee": 0.09889,
+        "default_nav": 41260,
+        "default_net_assets": 8930,
+    },
+    {
+        "id": "hifumi-plus",
+        "code": "9C311125",
+        "name": "ひふみプラス",
+        "shortName": "ひふみプラス",
+        "company": "レオス・キャピタルワークス",
+        "category": "国内株式",
+        "fee": 1.078,
+        "default_nav": 54180,
+        "default_net_assets": 5640,
+    },
+    {
+        "id": "emaxis-topix",
+        "code": "03311172",
+        "name": "eMAXIS Slim 国内株式（TOPIX）",
+        "shortName": "TOPIX",
+        "company": "三菱UFJアセットマネジメント",
+        "category": "国内株式",
+        "fee": 0.143,
+        "default_nav": 22650,
+        "default_net_assets": 4120,
+    },
+    {
+        "id": "emaxis-balance-8",
+        "code": "03317172",
+        "name": "eMAXIS Slim バランス（8資産均等型）",
+        "shortName": "8資産均等",
+        "company": "三菱UFJアセットマネジメント",
+        "category": "バランス",
+        "fee": 0.143,
+        "default_nav": 17120,
+        "default_net_assets": 3890,
+    },
+    {
+        "id": "rakuten-vti",
+        "code": "9I311179",
+        "name": "楽天・全米株式インデックス・ファンド（楽天・VTI）",
+        "shortName": "楽天VTI",
+        "company": "楽天投信投資顧問",
+        "category": "米国株式",
+        "fee": 0.162,
+        "default_nav": 31540,
+        "default_net_assets": 19850,
+    },
+]
+
+
+def load_existing_funds():
+    """既存の funds.json があれば読み込んで辞書で返す"""
+    if not os.path.exists(OUTPUT_FILE):
+        return {}
+    try:
+        with open(OUTPUT_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return {item["id"]: item for item in data}
+    except Exception as e:
+        print(f"Warning: Failed to load existing {OUTPUT_FILE}: {e}")
+        return {}
+
+
+def fetch_yahoo_fund_nav(code):
+    """
+    Yahoo!ファイナンスの投資信託ページから基準価額と前日比を取得する。
+    ※HTML構造が変わった場合は None を返し、前回値を維持します。
+    """
+    url = f"https://finance.yahoo.co.jp/quote/{code}"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    }
+    try:
+        res = requests.get(url, headers=headers, timeout=15)
+        res.raise_for_status()
+        soup = BeautifulSoup(res.text, "html.parser")
+
+        # ページテキストから基準価額(4〜6桁の数値)を抽出する簡易パース
+        # 必要に応じて正確なCSSセレクタに調整してください
+        text = soup.get_text(" ", strip=True)
+        nav_match = re.search(r"基準価額[^\d]{0,10}([\d,]{4,7})円?", text)
+        change_match = re.search(r"前日比[^\d+\-−]{0,10}([+\-−]?[\d,]+)円?", text)
+
+        if nav_match:
+            nav = int(nav_match.group(1).replace(",", ""))
+            change = 0
+            if change_match:
+                raw_change = change_match.group(1).replace(",", "").replace("−", "-")
+                change = int(raw_change)
+            return nav, change
+    except Exception as e:
+        print(f"Error fetching {code}: {e}")
+    return None, None
+
+
+def main():
+    existing = load_existing_funds()
+    updated_funds = []
+
+    for cfg in FUNDS_CONFIG:
+        fid = cfg["id"]
+        prev = existing.get(fid, {})
+
+        nav, change = fetch_yahoo_fund_nav(cfg["code"])
+        if nav is None:
+            # 取得に失敗した場合は前回値（初回はデフォルト値）を使用
+            nav = prev.get("nav", cfg["default_nav"])
+            change = prev.get("change", 0)
+            print(f"[FALLBACK] {cfg['shortName']}: {nav} (change: {change})")
+        else:
+            print(f"[OK] {cfg['shortName']}: {nav} (change: {change})")
+
+        # 履歴データを引き継いで本日の基準価額を追記・更新
+        history = list(prev.get("history", []))
+        if history and history[-1].get("date") == TODAY_STR:
+            history[-1]["value"] = nav
+        else:
+            history.append({"date": TODAY_STR, "value": nav})
+
+        # 履歴が増えすぎないよう直近約3年分(1100件)に制限
+        history = history[-1100:]
+
+        updated_funds.append(
+            {
+                "id": fid,
+                "name": cfg["name"],
+                "shortName": cfg["shortName"],
+                "company": cfg["company"],
+                "category": cfg["category"],
+                "nav": nav,
+                "change": change,
+                "netAssets": prev.get("netAssets", cfg["default_net_assets"]),
+                "fee": cfg["fee"],
+                "history": history,
+            }
+        )
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        json.dump(updated_funds, f, ensure_ascii=False, indent=2)
+
+    print(f"Saved {len(updated_funds)} funds to {OUTPUT_FILE} ({TODAY_STR})")
+
+
+if __name__ == "__main__":
+    main()
