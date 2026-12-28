@@ -347,6 +347,7 @@ def main():
 
         # 日付順にソートし、履歴が増えすぎないよう直近約3年分(1100件)に制限
         history = [{"date": d, "value": history_map[d]} for d in sorted(history_map.keys())][-1100:]
+        print(f"  [DEBUG] {cfg['shortName']} history count: {len(history)} (fetched={len(fetched_history)})")
 
         updated_funds.append(
             {
