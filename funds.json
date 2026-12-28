@@ -1,0 +1,138 @@
+[
+  {
+    "id": "emaxis-all-country",
+    "name": "eMAXIS Slim 全世界株式（オール・カントリー）",
+    "shortName": "オルカン",
+    "company": "三菱UFJアセットマネジメント",
+    "category": "全世界株式",
+    "nav": 27480,
+    "change": 0,
+    "netAssets": 48520,
+    "fee": 0.05775,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 27480
+      }
+    ]
+  },
+  {
+    "id": "emaxis-sp500",
+    "name": "eMAXIS Slim 米国株式（S&P500）",
+    "shortName": "S&P500",
+    "company": "三菱UFJアセットマネジメント",
+    "category": "米国株式",
+    "nav": 33920,
+    "change": 0,
+    "netAssets": 61240,
+    "fee": 0.09372,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 33920
+      }
+    ]
+  },
+  {
+    "id": "rakuten-plus-all-country",
+    "name": "楽天・プラス・オールカントリー株式インデックス・ファンド",
+    "shortName": "楽天オルカン",
+    "company": "楽天投信投資顧問",
+    "category": "全世界株式",
+    "nav": 13845,
+    "change": 0,
+    "netAssets": 3420,
+    "fee": 0.0561,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 13845
+      }
+    ]
+  },
+  {
+    "id": "nissay-foreign-equity",
+    "name": "ニッセイ外国株式インデックスファンド",
+    "shortName": "ニッセイ外株",
+    "company": "ニッセイアセットマネジメント",
+    "category": "先進国株式",
+    "nav": 41260,
+    "change": 0,
+    "netAssets": 8930,
+    "fee": 0.09889,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 41260
+      }
+    ]
+  },
+  {
+    "id": "hifumi-plus",
+    "name": "ひふみプラス",
+    "shortName": "ひふみプラス",
+    "company": "レオス・キャピタルワークス",
+    "category": "国内株式",
+    "nav": 54180,
+    "change": 0,
+    "netAssets": 5640,
+    "fee": 1.078,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 54180
+      }
+    ]
+  },
+  {
+    "id": "emaxis-topix",
+    "name": "eMAXIS Slim 国内株式（TOPIX）",
+    "shortName": "TOPIX",
+    "company": "三菱UFJアセットマネジメント",
+    "category": "国内株式",
+    "nav": 22650,
+    "change": 0,
+    "netAssets": 4120,
+    "fee": 0.143,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 22650
+      }
+    ]
+  },
+  {
+    "id": "emaxis-balance-8",
+    "name": "eMAXIS Slim バランス（8資産均等型）",
+    "shortName": "8資産均等",
+    "company": "三菱UFJアセットマネジメント",
+    "category": "バランス",
+    "nav": 17120,
+    "change": 0,
+    "netAssets": 3890,
+    "fee": 0.143,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 17120
+      }
+    ]
+  },
+  {
+    "id": "rakuten-vti",
+    "name": "楽天・全米株式インデックス・ファンド（楽天・VTI）",
+    "shortName": "楽天VTI",
+    "company": "楽天投信投資顧問",
+    "category": "米国株式",
+    "nav": 31540,
+    "change": 0,
+    "netAssets": 19850,
+    "fee": 0.162,
+    "history": [
+      {
+        "date": "2026-12-28",
+        "value": 31540
+      }
+    ]
+  }
+]
