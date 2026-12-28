@@ -240,12 +240,29 @@ def fetch_yahoo_history_nav(code):
             "Chrome/128.0.0.0 Safari/537.36"
         ),
         "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     }
-    try:
-        res = requests.get(url, headers=headers, timeout=15)
-        if res.status_code != 200:
+    res = None
+    for attempt in range(3):
+        try:
+            res = requests.get(url, headers=headers, timeout=15)
+            if res.status_code == 200:
+                break
+            if res.status_code >= 500 and attempt < 2:
+                time.sleep(2.0 * (attempt + 1))
+                continue
             print(f"  [DEBUG] yahoo history {code}: HTTP {res.status_code}")
             return None, None, []
+        except Exception as e:
+            if attempt == 2:
+                print(f"  [DEBUG] yahoo history {code} error: {e}")
+                return None, None, []
+            time.sleep(2.0 * (attempt + 1))
+
+    if res is None or res.status_code != 200:
+        return None, None, []
+
+    try:
         soup = BeautifulSoup(res.text, "html.parser")
 
         nav_idx = 1
@@ -295,7 +312,7 @@ def fetch_yahoo_history_nav(code):
             return latest_nav, latest_change, rows_history
         print(f"  [DEBUG] yahoo history {code}: table not found in SSR HTML")
     except Exception as e:
-        print(f"  [DEBUG] yahoo history {code} error: {e}")
+        print(f"  [DEBUG] yahoo history {code} parse error: {e}")
     return None, None, []
 
 
@@ -324,6 +341,8 @@ def main():
         prev = existing.get(fid, {})
 
         nav, change, source, fetched_history = fetch_fund_nav_with_fallback(cfg["code"])
+        # Yahoo!ファイナンスへの連続アクセスによる500エラー回避のため少し待機
+        time.sleep(1.5)
         if nav is None:
             # 取得に失敗した場合は前回値（初回はデフォルト値）を使用
             nav = prev.get("nav", cfg["default_nav"])
