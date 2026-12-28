@@ -461,7 +461,7 @@
                     if (Array.isArray(data) && data.length > 0) {
                         state.funds = data.map(f => ({
                             ...f,
-                            history: (Array.isArray(f.history) && f.history.length >= 2) ? f.history : buildHistory(f.nav || 20000)
+                            history: (Array.isArray(f.history) && f.history.length >= 5) ? f.history : buildHistory(f.nav || 20000)
                         }));
                         saveLocal();
                         const latestDate = state.funds
@@ -671,6 +671,18 @@
             const ctx = document.getElementById('navChart').getContext('2d');
             if (navChartInstance) navChartInstance.destroy();
 
+            const normalizeHistory = (items) => {
+                const map = new Map();
+                (Array.isArray(items) ? items : []).forEach(p => {
+                    if (p && p.date && Number.isFinite(Number(p.value)) && Number(p.value) > 0) {
+                        map.set(String(p.date), Number(p.value));
+                    }
+                });
+                return Array.from(map.entries())
+                    .sort((a, b) => a[0].localeCompare(b[0]))
+                    .map(([date, value]) => ({ date, value }));
+            };
+
             const now = new Date();
             const cutoff = new Date();
             if (state.selectedPeriod === '1M') cutoff.setMonth(now.getMonth() - 1);
@@ -684,13 +696,15 @@
 
             if (state.compareAll) {
                 const palette = ['#4f46e5', '#e11d48', '#059669', '#d97706', '#2563eb', '#9333ea', '#0891b2', '#db2777'];
-                const base = (fund.history || []).filter(p => new Date(p.date) >= cutoff);
-                const hist = base.length >= 2 ? base : (fund.history || []).slice(-5);
+                const cleanBase = normalizeHistory(fund.history);
+                const base = cleanBase.filter(p => new Date(p.date) >= cutoff);
+                const hist = base.length >= 2 ? base : cleanBase.slice(-5);
                 const labels = hist.map(p => p.date.replace(/-/g, '/'));
 
                 const datasets = state.funds.map((f, i) => {
-                    const fh = (f.history || []).filter(p => new Date(p.date) >= cutoff);
-                    const arr = fh.length >= 2 ? fh : (f.history || []).slice(-5);
+                    const cleanF = normalizeHistory(f.history);
+                    const fh = cleanF.filter(p => new Date(p.date) >= cutoff);
+                    const arr = fh.length >= 2 ? fh : cleanF.slice(-5);
                     const start = arr[0]?.value || f.nav || 1;
                     const map = new Map(arr.map(p => [p.date, p.value]));
                     const color = palette[i % palette.length];
@@ -729,8 +743,9 @@
                 return;
             }
 
-            const filtered = (fund.history || []).filter(p => new Date(p.date) >= cutoff);
-            const arr = filtered.length >= 2 ? filtered : (fund.history || []).slice(-5);
+            const cleanHistory = normalizeHistory(fund.history);
+            const filtered = cleanHistory.filter(p => new Date(p.date) >= cutoff);
+            const arr = filtered.length >= 2 ? filtered : cleanHistory.slice(-5);
             const start = arr[0]?.value || fund.nav;
             const end = arr[arr.length - 1]?.value || fund.nav;
             const ret = start > 0 ? ((end - start) / start) * 100 : 0;
