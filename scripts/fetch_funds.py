@@ -229,8 +229,8 @@ def fetch_yahoo_fund_nav(code):
 
 def fetch_yahoo_history_nav(code):
     """
-    Yahoo!ファイナンスの履歴ページ（/history）から最新行の基準価額取得を試みる。
-    ヘッダーから列位置を特定し、取得した行の内容をログ出力してズレを確認できるようにする。
+    Yahoo!ファイナンスの履歴ページ（/history）から最新行の基準価額・前日比と、
+    テーブルにある複数日分の履歴リストを一括取得する。
     """
     url = f"https://finance.yahoo.co.jp/quote/{code}/history"
     headers = {
@@ -245,7 +245,7 @@ def fetch_yahoo_history_nav(code):
         res = requests.get(url, headers=headers, timeout=15)
         if res.status_code != 200:
             print(f"  [DEBUG] yahoo history {code}: HTTP {res.status_code}")
-            return None, None
+            return None, None, []
         soup = BeautifulSoup(res.text, "html.parser")
 
         nav_idx = 1
@@ -261,26 +261,42 @@ def fetch_yahoo_history_nav(code):
                 elif "前日比" in text:
                     diff_idx = i
 
-        # テーブル行から基準価額と前日比を抽出
+        rows_history = []
+        latest_nav = None
+        latest_change = 0
+
+        # テーブル行から日付・基準価額・前日比をすべて抽出
         for tr in soup.find_all("tr"):
             cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
-            if len(cells) >= 2 and re.search(r"\d{4}[/-年]\d{1,2}[/-月]\d{1,2}", cells[0]):
-                print(f"  [DEBUG] yahoo history {code} row: {cells}")
-                if nav_idx < len(cells):
-                    raw_nav = re.sub(r"[^\d]", "", cells[nav_idx])
-                    if raw_nav:
-                        nav = int(raw_nav)
-                        if 1000 <= nav <= 200000:
-                            change = 0
+            if len(cells) < 2:
+                continue
+            dm = re.search(r"(\d{4})[/-年](\d{1,2})[/-月](\d{1,2})", cells[0])
+            if not dm:
+                continue
+
+            date_str = f"{int(dm.group(1)):04d}-{int(dm.group(2)):02d}-{int(dm.group(3)):02d}"
+            if nav_idx < len(cells):
+                raw_nav = re.sub(r"[^\d]", "", cells[nav_idx])
+                if raw_nav:
+                    nav_val = int(raw_nav)
+                    if 1000 <= nav_val <= 200000:
+                        rows_history.append({"date": date_str, "value": nav_val})
+                        if latest_nav is None:
+                            latest_nav = nav_val
                             if diff_idx < len(cells):
                                 diff_m = re.search(r"([+\-−]?[\d,]+)", cells[diff_idx])
                                 if diff_m:
-                                    change = int(diff_m.group(1).replace(",", "").replace("−", "-"))
-                            return nav, change
+                                    latest_change = int(
+                                        diff_m.group(1).replace(",", "").replace("−", "-")
+                                    )
+
+        if latest_nav is not None:
+            print(f"  [DEBUG] yahoo history {code}: fetched {len(rows_history)} rows (latest={latest_nav})")
+            return latest_nav, latest_change, rows_history
         print(f"  [DEBUG] yahoo history {code}: table not found in SSR HTML")
     except Exception as e:
         print(f"  [DEBUG] yahoo history {code} error: {e}")
-    return None, None
+    return None, None, []
 
 
 def fetch_fund_nav_with_fallback(code):
@@ -288,15 +304,15 @@ def fetch_fund_nav_with_fallback(code):
     Yahoo!ファイナンスの履歴ページ（/history）を優先して取得し、
     取得できない場合のみ quote ページを試みる。
     """
-    nav, change = fetch_yahoo_history_nav(code)
+    nav, change, rows_history = fetch_yahoo_history_nav(code)
     if nav is not None:
-        return nav, change, "yahoo-history"
+        return nav, change, "yahoo-history", rows_history
 
     nav, change = fetch_yahoo_fund_nav(code)
     if nav is not None:
-        return nav, change, "yahoo"
+        return nav, change, "yahoo", []
 
-    return None, None, "none"
+    return None, None, "none", []
 
 
 def main():
@@ -307,7 +323,7 @@ def main():
         fid = cfg["id"]
         prev = existing.get(fid, {})
 
-        nav, change, source = fetch_fund_nav_with_fallback(cfg["code"])
+        nav, change, source, fetched_history = fetch_fund_nav_with_fallback(cfg["code"])
         if nav is None:
             # 取得に失敗した場合は前回値（初回はデフォルト値）を使用
             nav = prev.get("nav", cfg["default_nav"])
@@ -316,7 +332,7 @@ def main():
         else:
             print(f"[OK:{source}] {cfg['shortName']}: {nav} (change: {change})")
 
-        # 履歴データを引き継いで本日の基準価額を追記・更新
+        # 既存履歴に、取得した複数日分の履歴を上書きマージ（古い異常値も正しい値で更新）
         history = list(prev.get("history", []))
         history_map = {}
         for p in history:
@@ -325,6 +341,8 @@ def main():
                     history_map[str(p["date"])] = int(round(float(p["value"])))
                 except (ValueError, TypeError):
                     continue
+        for p in fetched_history:
+            history_map[p["date"]] = p["value"]
         history_map[TODAY_STR] = nav
 
         # 日付順にソートし、履歴が増えすぎないよう直近約3年分(1100件)に制限
