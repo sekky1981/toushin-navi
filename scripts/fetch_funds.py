@@ -230,6 +230,7 @@ def fetch_yahoo_fund_nav(code):
 def fetch_yahoo_history_nav(code):
     """
     Yahoo!ファイナンスの履歴ページ（/history）から最新行の基準価額取得を試みる。
+    ヘッダーから列位置を特定し、取得した行の内容をログ出力してズレを確認できるようにする。
     """
     url = f"https://finance.yahoo.co.jp/quote/{code}/history"
     headers = {
@@ -246,20 +247,36 @@ def fetch_yahoo_history_nav(code):
             print(f"  [DEBUG] yahoo history {code}: HTTP {res.status_code}")
             return None, None
         soup = BeautifulSoup(res.text, "html.parser")
-        # テーブル行から基準価額と前日比らしき数値を抽出
+
+        nav_idx = 1
+        diff_idx = 2
+        # ヘッダー行から「基準価額」「前日比」の列インデックスを探す
+        for tr in soup.find_all("tr"):
+            ths = [th.get_text(" ", strip=True) for th in tr.find_all("th")]
+            if not ths:
+                continue
+            for i, text in enumerate(ths):
+                if "基準価額" in text:
+                    nav_idx = i
+                elif "前日比" in text:
+                    diff_idx = i
+
+        # テーブル行から基準価額と前日比を抽出
         for tr in soup.find_all("tr"):
             cells = [td.get_text(" ", strip=True) for td in tr.find_all(["td", "th"])]
-            if len(cells) >= 2 and re.search(r"\d{4}[/-]\d{1,2}[/-]\d{1,2}", cells[0]):
-                nums = []
-                for c in cells[1:]:
-                    m = re.search(r"^([+\-−]?[\d,]+)$", c.replace("円", "").strip())
-                    if m:
-                        nums.append(int(float(m.group(1).replace(",", "").replace("−", "-"))))
-                if nums:
-                    nav = nums[0]
-                    if 1000 <= nav <= 200000:
-                        change = nums[1] if len(nums) >= 2 and abs(nums[1]) < 5000 else 0
-                        return nav, change
+            if len(cells) >= 2 and re.search(r"\d{4}[/-年]\d{1,2}[/-月]\d{1,2}", cells[0]):
+                print(f"  [DEBUG] yahoo history {code} row: {cells}")
+                if nav_idx < len(cells):
+                    raw_nav = re.sub(r"[^\d]", "", cells[nav_idx])
+                    if raw_nav:
+                        nav = int(raw_nav)
+                        if 1000 <= nav <= 200000:
+                            change = 0
+                            if diff_idx < len(cells):
+                                diff_m = re.search(r"([+\-−]?[\d,]+)", cells[diff_idx])
+                                if diff_m:
+                                    change = int(diff_m.group(1).replace(",", "").replace("−", "-"))
+                            return nav, change
         print(f"  [DEBUG] yahoo history {code}: table not found in SSR HTML")
     except Exception as e:
         print(f"  [DEBUG] yahoo history {code} error: {e}")
@@ -301,13 +318,17 @@ def main():
 
         # 履歴データを引き継いで本日の基準価額を追記・更新
         history = list(prev.get("history", []))
-        if history and history[-1].get("date") == TODAY_STR:
-            history[-1]["value"] = nav
-        else:
-            history.append({"date": TODAY_STR, "value": nav})
+        history_map = {}
+        for p in history:
+            if isinstance(p, dict) and p.get("date") and p.get("value") is not None:
+                try:
+                    history_map[str(p["date"])] = int(round(float(p["value"])))
+                except (ValueError, TypeError):
+                    continue
+        history_map[TODAY_STR] = nav
 
-        # 履歴が増えすぎないよう直近約3年分(1100件)に制限
-        history = history[-1100:]
+        # 日付順にソートし、履歴が増えすぎないよう直近約3年分(1100件)に制限
+        history = [{"date": d, "value": history_map[d]} for d in sorted(history_map.keys())][-1100:]
 
         updated_funds.append(
             {
