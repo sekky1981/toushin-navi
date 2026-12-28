@@ -124,18 +124,22 @@ def fetch_yahoo_fund_nav(code):
     """
     url = f"https://finance.yahoo.co.jp/quote/{code}"
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/128.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
     }
     try:
         res = requests.get(url, headers=headers, timeout=15)
         res.raise_for_status()
         soup = BeautifulSoup(res.text, "html.parser")
 
-        # ページテキストから基準価額(4〜6桁の数値)を抽出する簡易パース
-        # 必要に応じて正確なCSSセレクタに調整してください
+        # ページテキストから基準価額(4〜6桁の数値)を抽出
         text = soup.get_text(" ", strip=True)
-        nav_match = re.search(r"基準価額[^\d]{0,10}([\d,]{4,7})円?", text)
-        change_match = re.search(r"前日比[^\d+\-−]{0,10}([+\-−]?[\d,]+)円?", text)
+        nav_match = re.search(r"基準価額[^\d]{0,15}([\d,]{4,7})\s*円?", text)
+        change_match = re.search(r"前日比[^\d+\-−]{0,15}([+\-−]?[\d,]+)\s*円?", text)
 
         if nav_match:
             nav = int(nav_match.group(1).replace(",", ""))
@@ -144,6 +148,8 @@ def fetch_yahoo_fund_nav(code):
                 raw_change = change_match.group(1).replace(",", "").replace("−", "-")
                 change = int(raw_change)
             return nav, change
+        else:
+            print(f"Warning: Could not parse NAV for {code} (URL: {url})")
     except Exception as e:
         print(f"Error fetching {code}: {e}")
     return None, None
