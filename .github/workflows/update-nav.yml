@@ -1,0 +1,7 @@
+toushin-navi/
+├── index.html
+├── scripts/
+│   └── fetch_funds.py
+└── .github/
+    └── workflows/
+        └── update-nav.yml
