@@ -120,7 +120,7 @@ def load_existing_funds():
 def fetch_yahoo_fund_nav(code):
     """
     Yahoo!ファイナンスの投資信託ページから基準価額と前日比を取得する。
-    ※HTML構造が変わった場合は None を返し、前回値を維持します。
+    複数のパターン（JSON埋め込み・metaタグ・本文正規表現）で抽出を試みる。
     """
     url = f"https://finance.yahoo.co.jp/quote/{code}"
     headers = {
@@ -134,22 +134,47 @@ def fetch_yahoo_fund_nav(code):
     try:
         res = requests.get(url, headers=headers, timeout=15)
         res.raise_for_status()
-        soup = BeautifulSoup(res.text, "html.parser")
+        html = res.text
+        soup = BeautifulSoup(html, "html.parser")
 
-        # ページテキストから基準価額(4〜6桁の数値)を抽出
-        text = soup.get_text(" ", strip=True)
-        nav_match = re.search(r"基準価額[^\d]{0,15}([\d,]{4,7})\s*円?", text)
-        change_match = re.search(r"前日比[^\d+\-−]{0,15}([+\-−]?[\d,]+)\s*円?", text)
-
-        if nav_match:
-            nav = int(nav_match.group(1).replace(",", ""))
+        # パターン1: Yahoo!ファイナンスのHTML内JSON(__PRELOADED_STATE__ 等)から抽出
+        price_json = re.search(r'"price"\s*:\s*"([\d,]+(?:\.\d+)?)"', html)
+        diff_json = re.search(r'"changePrice"\s*:\s*"([+\-−]?[\d,]+(?:\.\d+)?)"', html)
+        if price_json:
+            nav = int(float(price_json.group(1).replace(",", "")))
             change = 0
-            if change_match:
-                raw_change = change_match.group(1).replace(",", "").replace("−", "-")
-                change = int(raw_change)
+            if diff_json:
+                raw_diff = diff_json.group(1).replace(",", "").replace("−", "-")
+                change = int(float(raw_diff))
             return nav, change
-        else:
-            print(f"Warning: Could not parse NAV for {code} (URL: {url})")
+
+        # パターン2: meta description タグから抽出
+        meta = soup.find("meta", attrs={"name": "description"})
+        meta_text = meta.get("content", "") if meta else ""
+
+        # 本文テキストも結合して検索
+        body_text = soup.get_text(" ", strip=True)
+        for target_text in [meta_text, body_text]:
+            if not target_text:
+                continue
+            nav_match = re.search(r"基準価額[\s:：円]*([\d,]{4,7})", target_text)
+            if nav_match:
+                nav = int(nav_match.group(1).replace(",", ""))
+                change = 0
+                change_match = re.search(
+                    r"前日比[\s:：]*([+\-−]?[\d,]+)\s*円?", target_text
+                )
+                if change_match:
+                    raw_change = (
+                        change_match.group(1).replace(",", "").replace("−", "-")
+                    )
+                    change = int(raw_change)
+                return nav, change
+
+        print(f"Warning: Could not parse NAV for {code} (URL: {url})")
+        # デバッグ用に先頭200文字だけログ出力
+        snippet = body_text[:200].replace("\n", " ")
+        print(f"  [DEBUG] Page snippet: {snippet}")
     except Exception as e:
         print(f"Error fetching {code}: {e}")
     return None, None
