@@ -268,17 +268,16 @@ def fetch_yahoo_history_nav(code):
 
 def fetch_fund_nav_with_fallback(code):
     """
-    Yahoo!ファイナンス（quote / history）から取得を試みる。
-    ※投信協会の仮JSON/CSVエンドポイントは404のため停止中。
+    Yahoo!ファイナンスの履歴ページ（/history）を優先して取得し、
+    取得できない場合のみ quote ページを試みる。
     """
-    print(f"  [DEBUG] Checking sources for {code}...")
-    nav, change = fetch_yahoo_fund_nav(code)
-    if nav is not None:
-        return nav, change, "yahoo"
-
     nav, change = fetch_yahoo_history_nav(code)
     if nav is not None:
         return nav, change, "yahoo-history"
+
+    nav, change = fetch_yahoo_fund_nav(code)
+    if nav is not None:
+        return nav, change, "yahoo"
 
     return None, None, "none"
 
